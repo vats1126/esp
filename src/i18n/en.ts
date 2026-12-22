@@ -87,6 +87,10 @@ export interface Dictionary {
     invalidResponseError: string;
     httpError: string;
     offlineError: string;
+    weatherReady: string;
+    airReady: string;
+    loadSample: string;
+    exitSample: string;
   };
   activities: Record<
     ActivityId,
@@ -281,6 +285,10 @@ export const en: Dictionary = {
     invalidResponseError: 'Forecast provider returned an unexpected response.',
     httpError: 'Forecast provider returned an error.',
     offlineError: 'You appear to be offline.',
+    weatherReady: 'Weather forecast ready',
+    airReady: 'Air quality & UV estimate ready',
+    loadSample: 'Try Mysuru sample data',
+    exitSample: 'Return to live forecast',
   },
   activities: {
     jogging: {
@@ -529,6 +537,6 @@ export const en: Dictionary = {
     whoUvLink: 'WHO UV Index',
     imdLink: 'India Meteorological Department (IMD)',
     noAccountNote: 'No account, backend, or API keys required.',
-    sampleCheckpointNote: 'Checkpoint 1 build: displaying the Mysuru sample fixture while live APIs connect in Checkpoint 2.',
+    sampleCheckpointNote: 'Forecast requests use anonymous Open-Meteo public endpoints with 20-minute coarse-coordinate caching.',
   },
 };

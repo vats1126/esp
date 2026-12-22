@@ -60,7 +60,12 @@ export function HourlyStrip({
         </button>
       </div>
 
-      <div className="hourly-scroll" role="group" aria-label={dict.hourlyStripLabel}>
+      {visibleHours.length === 0 ? (
+        <p className="secondary" style={{ margin: '0.5rem 0 0', fontSize: '0.9rem' }}>
+          {dict.status.unavailable}
+        </p>
+      ) : (
+        <div className="hourly-scroll" role="group" aria-label={dict.hourlyStripLabel}>
         {visibleHours.map((pt, index) => {
           const prev = index > 0 ? visibleHours[index - 1] : null;
           const dateChanged =
@@ -120,6 +125,7 @@ export function HourlyStrip({
           );
         })}
       </div>
+      )}
     </section>
   );
 }

@@ -2,12 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_ACTIVITY_ID, getActivityConfig } from './config/activities';
 import { DEFAULT_CITY } from './config/cities';
 import { evaluateActivityDecision } from './engine/decisionEngine';
+import { floorToHourMs } from './engine/time';
 import {
   buildSimulationBundle,
   SIMULATION_START_MS,
 } from './fixtures/simulation';
+import { useForecast } from './hooks/useForecast';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { getDictionary } from './i18n';
-import type { ActivityId } from './types/forecast';
+import type { ActivityId, CityLocation } from './types/forecast';
 import { ActivityRail } from './components/ActivityRail';
 import { CitySearchPanel } from './components/CitySearchPanel';
 import { ComparePanel } from './components/ComparePanel';
@@ -19,6 +22,7 @@ import { Masthead } from './components/Masthead';
 import { WhyDisclosure } from './components/WhyDisclosure';
 
 const STORAGE_KEY_ACTIVITY = 'should-i:selected-activity';
+const STORAGE_KEY_CITY = 'should-i:selected-city';
 
 function loadSavedActivity(): ActivityId {
   try {
@@ -39,12 +43,41 @@ function loadSavedActivity(): ActivityId {
   return DEFAULT_ACTIVITY_ID;
 }
 
+function loadSavedCity(): CityLocation {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY_CITY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as CityLocation;
+      // Never persist exact GPS coordinates; fall back to Mysuru if entry was GPS-based.
+      if (
+        parsed &&
+        !parsed.isCurrentLocation &&
+        typeof parsed.latitude === 'number' &&
+        typeof parsed.longitude === 'number' &&
+        typeof parsed.name === 'string' &&
+        typeof parsed.timezone === 'string'
+      ) {
+        return parsed;
+      }
+    }
+  } catch {
+    // Ignore corrupt or blocked storage.
+  }
+  return DEFAULT_CITY;
+}
+
 export function App() {
   const lang = 'en' as const;
   const dict = getDictionary(lang);
+  const isOnline = useOnlineStatus();
 
   const [selectedActivityId, setSelectedActivityId] = useState<ActivityId>(loadSavedActivity);
-  const [selectedStartMs, setSelectedStartMs] = useState<number>(SIMULATION_START_MS);
+  const [selectedCity, setSelectedCity] = useState<CityLocation>(loadSavedCity);
+  const [useSample, setUseSample] = useState<boolean>(false);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [selectedStartMs, setSelectedStartMs] = useState<number>(() =>
+    floorToHourMs(Date.now(), DEFAULT_CITY.timezone),
+  );
   const [whyOpen, setWhyOpen] = useState<boolean>(false);
   const [cityPanelOpen, setCityPanelOpen] = useState<boolean>(false);
   const [comparePanelOpen, setComparePanelOpen] = useState<boolean>(false);
@@ -52,10 +85,18 @@ export function App() {
   const cityButtonRef = useRef<HTMLButtonElement | null>(null);
   const compareButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  // Checkpoint 1 uses the single allowed Mysuru sample fixture clearly labelled as sample data.
-  // Checkpoint 2 connects live Open-Meteo geocoding, weather, and air-quality endpoints.
-  const bundle = useMemo(() => buildSimulationBundle(), []);
-  const city = DEFAULT_CITY;
+  const { bundle: liveBundle, isLoading, retry } = useForecast(useSample ? null : selectedCity);
+  const sampleBundle = useMemo(() => buildSimulationBundle(), []);
+  const bundle = useSample ? sampleBundle : liveBundle;
+  const activeCity = useSample ? DEFAULT_CITY : selectedCity;
+
+  const anchorNowMs = useSample ? SIMULATION_START_MS : floorToHourMs(nowMs, bundle.timezone);
+
+  // Refresh clock once per minute so "Local time" stays accurate.
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     try {
@@ -64,6 +105,15 @@ export function App() {
       // Ignore storage access errors.
     }
   }, [selectedActivityId]);
+
+  useEffect(() => {
+    if (selectedCity.isCurrentLocation) return; // Never store GPS location.
+    try {
+      window.localStorage.setItem(STORAGE_KEY_CITY, JSON.stringify(selectedCity));
+    } catch {
+      // Ignore storage access errors.
+    }
+  }, [selectedCity]);
 
   const decision = useMemo(
     () =>
@@ -86,6 +136,24 @@ export function App() {
     compareButtonRef.current?.focus();
   };
 
+  const handleSelectCity = (city: CityLocation) => {
+    setUseSample(false);
+    setSelectedCity(city);
+    setSelectedStartMs(floorToHourMs(Date.now(), city.timezone));
+    setCityPanelOpen(false);
+    cityButtonRef.current?.focus();
+  };
+
+  const handleLoadSample = () => {
+    setUseSample(true);
+    setSelectedStartMs(SIMULATION_START_MS);
+  };
+
+  const handleExitSample = () => {
+    setUseSample(false);
+    setSelectedStartMs(floorToHourMs(Date.now(), selectedCity.timezone));
+  };
+
   const handleSelectAlternative = (startMs: number) => {
     setSelectedStartMs(startMs);
     const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -105,7 +173,7 @@ export function App() {
 
       <Masthead
         dict={dict}
-        city={city}
+        city={activeCity}
         cityPanelOpen={cityPanelOpen}
         comparePanelOpen={comparePanelOpen}
         cityButtonRef={cityButtonRef}
@@ -129,8 +197,8 @@ export function App() {
       {cityPanelOpen && (
         <CitySearchPanel
           dict={dict}
-          selectedCity={city}
-          onSelectDefault={handleCloseCityPanel}
+          selectedCity={activeCity}
+          onSelectCity={handleSelectCity}
           onClose={handleCloseCityPanel}
         />
       )}
@@ -139,7 +207,7 @@ export function App() {
         <ComparePanel
           dict={dict}
           lang={lang}
-          cityA={city}
+          cityA={activeCity}
           decisionA={decision}
           onClose={handleCloseComparePanel}
         />
@@ -152,9 +220,9 @@ export function App() {
             lang={lang}
             decision={decision}
             timeZone={bundle.timezone}
-            referenceMs={SIMULATION_START_MS}
+            referenceMs={anchorNowMs}
             mode={bundle.mode}
-            cityName={city.name}
+            cityName={activeCity.isCurrentLocation ? dict.currentLocationLabel : activeCity.name}
             whyOpen={whyOpen}
             onToggleWhy={() => setWhyOpen((prev) => !prev)}
             onSelectAlternative={handleSelectAlternative}
@@ -175,10 +243,10 @@ export function App() {
             points={bundle.points}
             activityId={activity.id}
             selectedStartMs={selectedStartMs}
-            nowStartMs={SIMULATION_START_MS}
+            nowStartMs={anchorNowMs}
             timeZone={bundle.timezone}
             onSelectHour={setSelectedStartMs}
-            onResetToNow={() => setSelectedStartMs(SIMULATION_START_MS)}
+            onResetToNow={() => setSelectedStartMs(anchorNowMs)}
           />
         </article>
 
@@ -196,8 +264,15 @@ export function App() {
           timeZone={bundle.timezone}
           startMs={decision.startMs}
           endMs={decision.endMs}
-          localNowMs={SIMULATION_START_MS}
+          localNowMs={useSample ? SIMULATION_START_MS : nowMs}
           lastFetchedAtMs={bundle.lastFetchedAtMs}
+          weatherStatus={bundle.weatherStatus}
+          airStatus={bundle.airStatus}
+          isLoading={isLoading}
+          isOnline={isOnline}
+          onRetry={retry}
+          onLoadSample={useSample ? undefined : handleLoadSample}
+          onExitSample={useSample ? handleExitSample : undefined}
         />
       </main>
 
