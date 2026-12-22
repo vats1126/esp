@@ -6,15 +6,54 @@ export interface Dictionary {
   skipToContent: string;
   languageLabel: string;
   switchLanguage: string;
+  switchLanguageAria: string;
   locationButtonLabel: string;
   currentLocationLabel: string;
   menuOpen: string;
   menuClose: string;
   compareOpen: string;
   compareClose: string;
+  simulationOpen: string;
+  simulationBadge: string;
+  simulationExit: string;
+  simulationTitle: string;
+  simulationIntro: string;
+  simulationScopeNote: string;
+  simulationStartLabel: string;
+  simulationReset: string;
+  simulationControls: {
+    usAqi: string;
+    uvIndex: string;
+    rainProbability: string;
+    apparentTemperature: string;
+    humidity: string;
+    windSpeed: string;
+    stormToggle: string;
+    stormOn: string;
+    stormOff: string;
+  };
+  shareOpen: string;
+  shareTitle: string;
+  shareClose: string;
+  shareCopy: string;
+  shareCopied: string;
+  shareNative: string;
+  shareCopyFailed: string;
+  shareSimBanner: string;
+  sharePrivacyNote: string;
+  shareLabels: {
+    city: string;
+    time: string;
+    activity: string;
+    decision: string;
+    reason: string;
+    status: string;
+    source: string;
+    sourceValue: string;
+    simulatedTag: string;
+  };
   citySearchTitle: string;
   citySearchClose: string;
-  citySearchPendingNote: string;
   citySearchPlaceholder: string;
   citySearchLabel: string;
   citySearchEmpty: string;
@@ -91,6 +130,7 @@ export interface Dictionary {
     airReady: string;
     loadSample: string;
     exitSample: string;
+    detailsAria: string;
   };
   activities: Record<
     ActivityId,
@@ -164,7 +204,6 @@ export interface Dictionary {
     cityA: string;
     cityB: string;
     pickCityB: string;
-    pendingNote: string;
     outcomeA: (name: string) => string;
     outcomeB: (name: string) => string;
     outcomeTie: string;
@@ -185,7 +224,7 @@ export interface Dictionary {
     whoUvLink: string;
     imdLink: string;
     noAccountNote: string;
-    sampleCheckpointNote: string;
+    privacySummary: string;
   };
 }
 
@@ -195,16 +234,56 @@ export const en: Dictionary = {
   skipToContent: 'Skip to main decision',
   languageLabel: 'Language',
   switchLanguage: 'ಕನ್ನಡ',
+  switchLanguageAria: 'Switch language to Kannada',
   locationButtonLabel: 'Change city',
   currentLocationLabel: 'Current location',
   menuOpen: 'Menu',
   menuClose: 'Close menu',
-  compareOpen: 'Compare cities',
+  compareOpen: 'Compare',
   compareClose: 'Close comparison',
+  simulationOpen: 'Try a scenario',
+  simulationBadge: 'Simulation',
+  simulationExit: 'Exit simulation',
+  simulationTitle: 'Simulation — Mysuru sample day',
+  simulationIntro:
+    'These are invented demonstration values for testing decisions offline. Your saved city, cache, and real forecast are not changed.',
+  simulationScopeNote:
+    'Controls adjust the first three hourly intervals (10:00 am–12:59 pm IST). Later hours stay independent so better windows can still appear.',
+  simulationStartLabel: 'Simulated start',
+  simulationReset: 'Reset preset',
+  simulationControls: {
+    usAqi: 'US AQI (estimate)',
+    uvIndex: 'UV index',
+    rainProbability: 'Rain chance (%)',
+    apparentTemperature: 'Feels-like temperature (°C)',
+    humidity: 'Humidity (%)',
+    windSpeed: 'Wind speed (km/h)',
+    stormToggle: 'Thunderstorm forecast (WMO 95)',
+    stormOn: 'Thunderstorm ON',
+    stormOff: 'Thunderstorm OFF',
+  },
+  shareOpen: 'Share',
+  shareTitle: 'Share advisory summary',
+  shareClose: 'Close share panel',
+  shareCopy: 'Copy text',
+  shareCopied: 'Advisory copied to clipboard.',
+  shareNative: 'Share…',
+  shareCopyFailed: 'Could not copy automatically. Select the text below to copy.',
+  shareSimBanner: 'This message is marked as a SIMULATION using invented Mysuru values.',
+  sharePrivacyNote: 'No coordinates or personal identifiers are included.',
+  shareLabels: {
+    city: 'City',
+    time: 'Time',
+    activity: 'Question',
+    decision: 'Decision',
+    reason: 'Reason',
+    status: 'Data status',
+    source: 'Source',
+    sourceValue: 'Open-Meteo, CAMS (regional estimate), and app planning rules',
+    simulatedTag: 'SIMULATION (invented sample values, not live weather)',
+  },
   citySearchTitle: 'Choose an Indian city',
   citySearchClose: 'Back to planner',
-  citySearchPendingNote:
-    'Live city search connects in Checkpoint 2 via Open-Meteo Geocoding. Mysuru is active with clearly labelled sample data.',
   citySearchPlaceholder: 'Search city (e.g. Mysuru, Mysore, Bengaluru)',
   citySearchLabel: 'Search Indian city',
   citySearchEmpty: 'No matching Indian cities found. Try another spelling.',
@@ -263,14 +342,14 @@ export const en: Dictionary = {
     lower_humidity: (from, to) => `lower humidity (${from}% → ${to}%)`,
   },
   status: {
-    sample: 'Sample data · Mysuru',
+    sample: 'Simulation · Mysuru',
     live: 'Live forecast',
     stale: 'Stale reference',
     unavailable: 'Forecast unavailable',
     loading: 'Updating forecast…',
     offline: 'Offline',
     sampleDetail:
-      'Showing the fictional Mysuru daytime sample fixture (starts 10:00 AM IST). Not a live observation.',
+      'Invented Mysuru daytime scenario (starts 10:00 am IST). Not a live observation.',
     staleWarning:
       'Showing previously fetched forecast as a timestamped reference only — not current advice.',
     forecastPeriod: 'Forecast period',
@@ -287,8 +366,9 @@ export const en: Dictionary = {
     offlineError: 'You appear to be offline.',
     weatherReady: 'Weather forecast ready',
     airReady: 'Air quality & UV estimate ready',
-    loadSample: 'Try Mysuru sample data',
-    exitSample: 'Return to live forecast',
+    loadSample: 'Try a scenario',
+    exitSample: 'Exit simulation',
+    detailsAria: 'Forecast status details',
   },
   activities: {
     jogging: {
@@ -514,7 +594,6 @@ export const en: Dictionary = {
     cityA: 'Primary city',
     cityB: 'Second city',
     pickCityB: 'Select second city',
-    pendingNote: 'Second city selection uses live Open-Meteo geocoding (connects in Checkpoint 2).',
     outcomeA: (name) => `${name} has fewer cautions for this window.`,
     outcomeB: (name) => `${name} has fewer cautions for this window.`,
     outcomeTie: 'Both cities tie on severity and cautions — no winner invented.',
@@ -537,6 +616,6 @@ export const en: Dictionary = {
     whoUvLink: 'WHO UV Index',
     imdLink: 'India Meteorological Department (IMD)',
     noAccountNote: 'No account, backend, or API keys required.',
-    sampleCheckpointNote: 'Forecast requests use anonymous Open-Meteo public endpoints with 20-minute coarse-coordinate caching.',
+    privacySummary: 'Coarse coordinates (~1 km) are cached locally for 20 minutes; exact GPS is never stored.',
   },
 };

@@ -134,7 +134,7 @@ export function DataStatusBar({
         </div>
       )}
 
-      <div className="status-strip reading" aria-label="Forecast status details">
+      <div className="status-strip reading" aria-label={dict.status.detailsAria}>
         <div className="status-items">
           <span className="status-item">
             <strong>{dict.status.forecastPeriod}:</strong> {periodLabel}

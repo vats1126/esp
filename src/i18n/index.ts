@@ -1,4 +1,5 @@
 import { en, type Dictionary } from './en';
+import { kn } from './kn';
 import type { LanguageCode, ReasonDetail } from '../types/forecast';
 import { formatTimeShort } from '../engine/time';
 
@@ -6,7 +7,7 @@ export type { Dictionary };
 
 const DICTIONARIES: Record<LanguageCode, Dictionary> = {
   en,
-  kn: en, // Full natural Kannada dictionary added in Checkpoint 3
+  kn,
 };
 
 export function getDictionary(lang: LanguageCode): Dictionary {

@@ -40,7 +40,7 @@ export function FooterAttribution({ dict }: FooterAttributionProps) {
         </a>
       </div>
       <p className="secondary">
-        {dict.footer.noAccountNote} {dict.footer.sampleCheckpointNote}
+        {dict.footer.noAccountNote} {dict.footer.privacySummary}
       </p>
     </footer>
   );
