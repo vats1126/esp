@@ -1,0 +1,338 @@
+name: Android Release APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'android/**'
+      - 'capacitor.config.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/android-release.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '22'
+  JAVA_VERSION: '21'
+  ANDROID_COMPILE_SDK: '35'
+  ANDROID_BUILD_TOOLS: '35.0.0'
+  APK_ASSET_NAME: 'Should-I.apk'
+  CHECKSUM_ASSET_NAME: 'Should-I.apk.sha256'
+
+jobs:
+  build:
+    name: Build & verify unsigned release APK
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      app_id: ${{ steps.meta.outputs.app_id }}
+      version_name: ${{ steps.meta.outputs.version_name }}
+      version_code: ${{ steps.meta.outputs.version_code }}
+      min_sdk: ${{ steps.meta.outputs.min_sdk }}
+      release_tag: ${{ steps.meta.outputs.release_tag }}
+    steps:
+      - name: Checkout trusted source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform and build-tools
+        run: |
+          sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-${{ env.ANDROID_COMPILE_SDK }}" "build-tools;${{ env.ANDROID_BUILD_TOOLS }}"
+
+      - name: Extract authoritative Android metadata
+        id: meta
+        run: |
+          APP_ID=$(grep -E '^\s*applicationId\s+"' android/app/build.gradle | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          VER_NAME=$(grep -E '^\s*versionName\s+"' android/app/build.gradle | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          VER_CODE=$(grep -E '^\s*versionCode\s+[0-9]+' android/app/build.gradle | head -n1 | sed -E 's/.*versionCode\s+([0-9]+).*/\1/')
+          MIN_SDK=$(grep -E '^\s*minSdkVersion\s*=\s*[0-9]+' android/variables.gradle | head -n1 | sed -E 's/.*=\s*([0-9]+).*/\1/')
+          test -n "$APP_ID" && test -n "$VER_NAME" && test -n "$VER_CODE" && test -n "$MIN_SDK"
+          echo "app_id=$APP_ID" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VER_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VER_CODE" >> "$GITHUB_OUTPUT"
+          echo "min_sdk=$MIN_SDK" >> "$GITHUB_OUTPUT"
+          echo "release_tag=android-v${VER_NAME}" >> "$GITHUB_OUTPUT"
+          echo "Resolved: $APP_ID v$VER_NAME (code $VER_CODE, minSdk $MIN_SDK)"
+
+      - name: Install dependencies (lockfile immutable)
+        run: npm ci
+
+      - name: Run web tests, type check, lint, and production build
+        run: |
+          npm test
+          npm run typecheck
+          npm run lint
+          npm run build
+
+      - name: Sync Capacitor Android assets
+        run: npx cap sync android
+
+      - name: Make Gradle wrapper executable and build unsigned release APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease :app:lintRelease --no-daemon
+
+      - name: Verify bundled web assets and no remote server.url
+        run: |
+          APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -f "$APK"
+          unzip -l "$APK" | grep -q "assets/public/index.html"
+          CAP_CFG=$(unzip -p "$APK" "assets/capacitor.config.json")
+          if echo "$CAP_CFG" | grep -q '"url"'; then
+            echo "ERROR: remote server.url found in bundled config!"
+            exit 1
+          fi
+          echo "Unsigned APK verified with bundled assets and no server.url."
+
+      - name: Upload unsigned release APK (internal handoff)
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-release-apk
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          retention-days: 3
+          if-no-files-found: error
+
+  sign:
+    name: Align, sign, and verify release APK
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: android-release
+    permissions:
+      contents: read
+    outputs:
+      signer_sha256: ${{ steps.verify.outputs.signer_sha256 }}
+      apk_sha256: ${{ steps.verify.outputs.apk_sha256 }}
+      apk_size: ${{ steps.verify.outputs.apk_size }}
+    steps:
+      - name: Check signing secrets are configured
+        env:
+          HAS_KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+          HAS_KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+          HAS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS != '' }}
+          HAS_KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD != '' }}
+        run: |
+          if [ "$HAS_KS" != "true" ] || [ "$HAS_KS_PASS" != "true" ] || [ "$HAS_ALIAS" != "true" ] || [ "$HAS_KEY_PASS" != "true" ]; then
+            echo "::error::Missing Android signing secrets. Run scripts/setup-android-signing.ps1 once locally to install ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD."
+            exit 1
+          fi
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install build-tools for zipalign, apksigner, and aapt2
+        run: |
+          sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "build-tools;${{ env.ANDROID_BUILD_TOOLS }}"
+
+      - name: Download unsigned release APK
+        uses: actions/download-artifact@v4
+        with:
+          name: unsigned-release-apk
+          path: "${{ runner.temp }}/unsigned"
+
+      - name: Align, sign, and verify APK
+        id: verify
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          EXPECTED_SIGNER: ${{ vars.ANDROID_EXPECTED_SIGNER_SHA256 }}
+          APP_ID: ${{ needs.build.outputs.app_id }}
+          VER_NAME: ${{ needs.build.outputs.version_name }}
+          VER_CODE: ${{ needs.build.outputs.version_code }}
+          MIN_SDK: ${{ needs.build.outputs.min_sdk }}
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/${{ env.ANDROID_BUILD_TOOLS }}"
+          KS_FILE="$RUNNER_TEMP/release-signing.p12"
+          ALIGNED="$RUNNER_TEMP/aligned.apk"
+          OUT_DIR="$RUNNER_TEMP/signed"
+          mkdir -p "$OUT_DIR"
+
+          # Decode keystore cleanly without echoing contents
+          printf '%s' "$KS_B64" | tr -d '[:space:]' | base64 --decode > "$KS_FILE"
+          chmod 600 "$KS_FILE"
+
+          # zipalign BEFORE signing
+          "$BT/zipalign" -p -f 4 "$RUNNER_TEMP/unsigned/app-release-unsigned.apk" "$ALIGNED"
+          "$BT/zipalign" -c -v 4 "$ALIGNED" >/dev/null
+
+          # Sign APK using apksigner with env-referenced passwords
+          "$BT/apksigner" sign \
+            --ks "$KS_FILE" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KS_PASS \
+            --key-pass env:KEY_PASS \
+            --out "$OUT_DIR/${{ env.APK_ASSET_NAME }}" \
+            "$ALIGNED"
+
+          # Verify signature & inspect public SHA-256 cert fingerprint
+          CERT_OUT=$("$BT/apksigner" verify --verbose --print-certs "$OUT_DIR/${{ env.APK_ASSET_NAME }}")
+          echo "$CERT_OUT"
+          SIGNER_SHA=$(echo "$CERT_OUT" | grep -i "SHA-256 digest:" | head -n1 | awk '{print toupper($NF)}' | tr -d ':')
+          test -n "$SIGNER_SHA"
+
+          if [ -n "${EXPECTED_SIGNER:-}" ]; then
+            NORM_EXP=$(echo "$EXPECTED_SIGNER" | tr -d ': ' | tr '[:lower:]' '[:upper:]')
+            if [ "$SIGNER_SHA" != "$NORM_EXP" ]; then
+              echo "::error::Signer certificate SHA-256 mismatch! Expected $NORM_EXP, got $SIGNER_SHA"
+              exit 1
+            fi
+          fi
+
+          # Inspect APK metadata and enforce minimal permissions
+          BADGING=$("$BT/aapt2" dump badging "$OUT_DIR/${{ env.APK_ASSET_NAME }}")
+          echo "$BADGING" | grep -q "package: name='$APP_ID' versionCode='$VER_CODE' versionName='$VER_NAME'"
+          echo "$BADGING" | grep -q "sdkVersion:'$MIN_SDK'"
+          echo "$BADGING" | grep -q "launchable-activity:"
+          ! echo "$BADGING" | grep -qE "ACCESS_BACKGROUND_LOCATION|CAMERA|READ_CONTACTS|REQUEST_INSTALL_PACKAGES"
+
+          # Verify bundled web assets inside final signed APK
+          unzip -l "$OUT_DIR/${{ env.APK_ASSET_NAME }}" | grep -q "assets/public/index.html"
+
+          # Generate final SHA-256 checksum
+          (cd "$OUT_DIR" && sha256sum "${{ env.APK_ASSET_NAME }}" > "${{ env.CHECKSUM_ASSET_NAME }}")
+          APK_SHA=$(awk '{print $1}' "$OUT_DIR/${{ env.CHECKSUM_ASSET_NAME }}")
+          APK_SIZE=$(stat -c%s "$OUT_DIR/${{ env.APK_ASSET_NAME }}")
+
+          echo "signer_sha256=$SIGNER_SHA" >> "$GITHUB_OUTPUT"
+          echo "apk_sha256=$APK_SHA" >> "$GITHUB_OUTPUT"
+          echo "apk_size=$APK_SIZE" >> "$GITHUB_OUTPUT"
+
+      - name: Clean temporary signing files
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/release-signing.p12" "$RUNNER_TEMP/aligned.apk"
+
+      - name: Upload verified signed APK and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-release-apk
+          path: |
+            ${{ runner.temp }}/signed/${{ env.APK_ASSET_NAME }}
+            ${{ runner.temp }}/signed/${{ env.CHECKSUM_ASSET_NAME }}
+          retention-days: 3
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [build, sign]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download signed APK and checksum
+        uses: actions/download-artifact@v4
+        with:
+          name: signed-release-apk
+          path: release-assets
+
+      - name: Publish draft-first stable GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.release_tag }}
+          APP_ID: ${{ needs.build.outputs.app_id }}
+          VER_NAME: ${{ needs.build.outputs.version_name }}
+          VER_CODE: ${{ needs.build.outputs.version_code }}
+          MIN_SDK: ${{ needs.build.outputs.min_sdk }}
+          SIGNER_SHA: ${{ needs.sign.outputs.signer_sha256 }}
+          APK_SHA: ${{ needs.sign.outputs.apk_sha256 }}
+          APK_SIZE: ${{ needs.sign.outputs.apk_size }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # Refuse to overwrite an already published release
+          if gh release view "$TAG" --json isDraft >/dev/null 2>&1; then
+            IS_DRAFT=$(gh release view "$TAG" --json isDraft --jq '.isDraft')
+            if [ "$IS_DRAFT" != "true" ]; then
+              echo "::error::Published release $TAG already exists. Bump versionName and versionCode in android/app/build.gradle before releasing again."
+              exit 1
+            fi
+          fi
+
+          cat > RELEASE_NOTES.md <<EOF
+          ## Should I? — Android Release \`v${VER_NAME}\`
+
+          Installable, signed universal Android APK with locally bundled web assets (works offline with **Simulator**).
+
+          - **Application ID:** \`${APP_ID}\`
+          - **Version:** \`${VER_NAME}\` (versionCode \`${VER_CODE}\`)
+          - **Minimum Android:** API \`${MIN_SDK}\` (Android 6.0+)
+          - **APK size:** \`${APK_SIZE}\` bytes
+          - **APK SHA-256:** \`${APK_SHA}\`
+          - **Signer certificate SHA-256:** \`${SIGNER_SHA}\`
+          - **Source commit:** \`${SOURCE_SHA}\`
+
+          ### Install / Update
+          1. Download \`Should-I.apk\` below.
+          2. Tap the APK on your Android phone and allow installation from your browser/file manager when prompted.
+          3. Future releases signed with the same certificate update in place without losing preferences.
+
+          ### Permissions Used
+          - \`INTERNET\` & \`ACCESS_NETWORK_STATE\` — Open-Meteo weather, air quality, and geocoding APIs
+          - \`ACCESS_COARSE_LOCATION\` — optional foreground approximate location on explicit user tap only
+          EOF
+
+          if gh release view "$TAG" --json isDraft >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              "release-assets/${{ env.APK_ASSET_NAME }}" \
+              "release-assets/${{ env.CHECKSUM_ASSET_NAME }}" \
+              --clobber
+            gh release edit "$TAG" --notes-file RELEASE_NOTES.md
+          else
+            gh release create "$TAG" \
+              "release-assets/${{ env.APK_ASSET_NAME }}" \
+              "release-assets/${{ env.CHECKSUM_ASSET_NAME }}" \
+              --target "$SOURCE_SHA" \
+              --title "Should I? Android v${VER_NAME}" \
+              --notes-file RELEASE_NOTES.md \
+              --draft
+          fi
+
+          # Verify both attachments exist before publishing
+          ASSETS=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          echo "$ASSETS" | grep -qx "${{ env.APK_ASSET_NAME }}"
+          echo "$ASSETS" | grep -qx "${{ env.CHECKSUM_ASSET_NAME }}"
+
+          # Publish as stable latest release
+          gh release edit "$TAG" --draft=false --latest
+          rm -f RELEASE_NOTES.md
+          echo "Published $TAG successfully."

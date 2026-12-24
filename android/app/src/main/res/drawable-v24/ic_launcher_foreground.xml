@@ -1,0 +1,18 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Crisp black serif-style question mark centered inside the 66dp adaptive safe zone -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M42,38.5C42,31.2 47.4,26.5 55.2,26.5C63.4,26.5 68.5,31.0 68.5,37.8C68.5,43.0 65.4,46.4 60.4,49.4C56.8,51.6 55.8,53.4 55.8,57.0V59.5H49.2V56.1C49.2,51.1 50.8,48.0 55.4,45.2C59.3,42.8 61.3,41.0 61.3,37.9C61.3,34.4 58.9,32.2 54.9,32.2C50.9,32.2 48.6,34.5 48.4,38.5H42Z" />
+    <!-- Signature primary red dot -->
+    <path
+        android:fillColor="#DC2626"
+        android:pathData="M52.5,67.5m-5.5,0a5.5,5.5 0,1 1,11 0a5.5,5.5 0,1 1,-11 0" />
+    <!-- Subtle editorial top hairline -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M34,20h40v2.5h-40z" />
+</vector>

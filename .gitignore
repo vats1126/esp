@@ -15,7 +15,6 @@ coverage/
 *.log
 npm-debug.log*
 yarn-debug.log*
-yarn-error.log*
 pnpm-debug.log*
 .cache/
 .vite/
@@ -25,6 +24,28 @@ pnpm-debug.log*
 .env
 .env.*
 !.env.example
+
+# Android signing material, SDK paths, build outputs, and generated web copies
+*.keystore
+*.jks
+*.p12
+*.b64
+*.apk
+*.aab
+*.sha256
+local.properties
+keystore.properties
+signing.properties
+android/local.properties
+android/keystore.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/app/release/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/capacitor-cordova-android-plugins/
 
 # Editor and OS files
 .vscode/*

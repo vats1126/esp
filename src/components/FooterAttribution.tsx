@@ -1,10 +1,31 @@
+import type { MouseEvent } from 'react';
 import type { Dictionary } from '../i18n';
+import { isNativePlatform, openExternalUrl } from '../utils/native';
 
 interface FooterAttributionProps {
   dict: Dictionary;
 }
 
+const LINKS = [
+  { key: 'openMeteoLink' as const, url: 'https://open-meteo.com/' },
+  { key: 'camsLink' as const, url: 'https://open-meteo.com/en/docs/air-quality-api' },
+  { key: 'geoNamesLink' as const, url: 'https://open-meteo.com/en/docs/geocoding-api' },
+  { key: 'licenseLink' as const, url: 'https://creativecommons.org/licenses/by/4.0/' },
+  { key: 'airNowLink' as const, url: 'https://www.airnow.gov/aqi/aqi-basics/' },
+  {
+    key: 'whoUvLink' as const,
+    url: 'https://www.who.int/news-room/questions-and-answers/item/radiation-the-ultraviolet-(uv)-index',
+  },
+  { key: 'imdLink' as const, url: 'https://mausam.imd.gov.in/' },
+];
+
 export function FooterAttribution({ dict }: FooterAttributionProps) {
+  const handleExternalClick = (event: MouseEvent<HTMLAnchorElement>, url: string) => {
+    if (!isNativePlatform()) return;
+    event.preventDefault();
+    void openExternalUrl(url);
+  };
+
   return (
     <footer className="site-footer full-width" aria-label={dict.footer.heading}>
       <h2 style={{ margin: '0 0 0.25rem', fontSize: 'clamp(1.25rem, 2.2vw, 1.65rem)', color: 'var(--ink)' }}>
@@ -13,31 +34,17 @@ export function FooterAttribution({ dict }: FooterAttributionProps) {
       <p>{dict.footer.attributionText}</p>
       <p>{dict.footer.rulesDisclaimer}</p>
       <div className="footer-links">
-        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
-          {dict.footer.openMeteoLink}
-        </a>
-        <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noreferrer">
-          {dict.footer.camsLink}
-        </a>
-        <a href="https://open-meteo.com/en/docs/geocoding-api" target="_blank" rel="noreferrer">
-          {dict.footer.geoNamesLink}
-        </a>
-        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
-          {dict.footer.licenseLink}
-        </a>
-        <a href="https://www.airnow.gov/aqi/aqi-basics/" target="_blank" rel="noreferrer">
-          {dict.footer.airNowLink}
-        </a>
-        <a
-          href="https://www.who.int/news-room/questions-and-answers/item/radiation-the-ultraviolet-(uv)-index"
-          target="_blank"
-          rel="noreferrer"
-        >
-          {dict.footer.whoUvLink}
-        </a>
-        <a href="https://mausam.imd.gov.in/" target="_blank" rel="noreferrer">
-          {dict.footer.imdLink}
-        </a>
+        {LINKS.map((item) => (
+          <a
+            key={item.key}
+            href={item.url}
+            target="_blank"
+            rel="noreferrer"
+            onClick={(e) => handleExternalClick(e, item.url)}
+          >
+            {dict.footer[item.key]}
+          </a>
+        ))}
       </div>
       <p className="secondary">
         {dict.footer.noAccountNote} {dict.footer.privacySummary}

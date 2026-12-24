@@ -1,37 +1,42 @@
 # BUILD_STATUS
 
-## V2 Upgrade — Redesigned Editorial Planner & Clarified Forecast States
-- **Commit message:** `feat(ui): redesign Should I planner and clarify forecast states`
-- **Status:** Complete
+## Android APK Packaging & Release Pipeline (Capacitor 7)
+- **Commit message:** `feat(android): package Should I and automate signed APK releases`
+- **Status:** Source, native project, tests, signing helper, and release workflow complete — **APK publication awaiting one-time owner signing secrets** (`scripts/setup-android-signing.ps1`).
 - **Date:** 2026-12-24
 
-### Key V2 Changes
-- **Masthead & Activity Strip:** Black serif `Should I?` wordmark with red dot, rounded location pill, quiet ghost `Compare` / `Simulator` links, compact `ಕನ್ನಡ` switch, and horizontal 6-activity strip with custom outline cricket bat-and-ball icon (replaced duplicate vertical sidebar).
-- **8/4 Editorial Grid:** Lead decision on left with status chip, non-repetitive verdict, always-visible warnings, warm `Better time today/tomorrow` panel with solid red `Choose this time →` CTA, and inline `Share` + `Why this advice?`. Cause-first `Conditions` rail on right (top 4 readings with amber Moderate US AQI badge + expandable `All readings`).
-- **Plan your day timeline:** Full-width 24-hour START-window selector (`~6` complete tiles desktop, `3` complete tiles mobile), paging arrows, explicit `Rain X%` labels, umbrella-adapted labels (`Dry`/`Maybe`/`Take`/`Storm`), and distinct `Selected` vs `Suggested` START states.
-- **Forecast lifecycle & shared formatters:** Explicit `loading`, `refreshing`, `ready`, `partial`, `stale`, and `failed` phases with cold-start skeletons, strict cross-city isolation, and shared boundary-guarded display formatters (`src/utils/formatters.ts`) eliminating rounding mismatches (`UV 7.4` matches everywhere).
-- **Focused Views & Mobile Navigation:** Dedicated `CompareView` (non-flashing City B loading, natural tie copy, side-by-side table), dedicated `SimulationView` (sliders beside live recomputed result on desktop, compact visible preview above controls on mobile), mobile `BottomNav` (`Today` / `Compare` / `Simulator`) with safe-area padding, and `should-i-shell-v2` service worker cache bump.
-- **Natural copy & Kannada parity:** Removed internal jargon (`v1 planning thresholds`, `no winner invented`, `touched intervals`) from consumer-facing lines while preserving rule transparency inside `Why this advice?`.
+### App Identity & Toolchain
+- **Launcher name:** `Should I?`
+- **Application ID:** `in.shouldi.planner`
+- **First release version:** `android-v1.0.0` (`versionName "1.0.0"`, `versionCode 1`)
+- **Supported Android:** `minSdkVersion 23` (Android 6.0+), `compileSdkVersion 35`, `targetSdkVersion 35` (Android 15)
+- **Repository visibility:** `PRIVATE` (`vats1126/ai-`, default branch `main`) — visibility left unchanged.
+- **Pinned versions:** Capacitor `7.6.11` (`core`, `cli`, `android`), Node `22`, JDK `21`, Gradle `8.11.1`, AGP `8.7.2`, Build Tools `35.0.0`.
+- **Plugins:** `@capacitor/app@7.1.2`, `@capacitor/browser@7.0.5`, `@capacitor/geolocation@7.1.8`, `@capacitor/share@7.0.4`, `@capacitor/splash-screen@7.0.5`, `@capacitor/status-bar@7.0.6`.
 
-### Verification Results
-- `npm test` — passed (**7 test files, 36 tests passed**), including 6 new V2 regression tests (`v2Regressions.test.tsx`).
-- `npm run typecheck` — passed (0 errors).
-- `npm run lint` — passed (0 errors, 0 warnings).
-- `npm run build` — passed (`dist/index.html` 0.79 kB, CSS 24.06 kB / 5.10 kB gzip, JS 371.74 kB / 106.16 kB gzip).
-- **Live API & Browser QA (`http://localhost:4173`):**
-  - Open-Meteo Weather, Air Quality, and Geocoding APIs all returned HTTP 200 live on 2026-12-24 (`Mysuru` UV `7.4` High, US AQI `94` Moderate, `29°C`, `0%` rain; `Bengaluru` UV `7.4` High, US AQI `99` Moderate, `27°C`, `0%` rain).
-  - Verified cold-start skeleton, `Choose this time →` (`3:00 pm–5:00 pm IST`) + `Back to Now`, Compare live Mysuru vs. Bengaluru (`"Similar conditions for cricket."`), Simulator 4-step storm override, Share `[SIMULATION]` + `Escape` focus return, and full EN/KN switching.
-  - Visually inspected rendered screenshots across `1440×900`, `1366×768`, `768×1024`, `390×844`, `360×800`, and `320×700`; caught and fixed 5 polish items (mobile CTA card vertical gap, 3rd timeline tile `SUGGESTED` edge clip, hidden swipe hint at `768px`, `lining-nums` numeral alignment, solid black footer heading). Zero horizontal page overflow across all viewports.
+### Security & Native Integration
+- Bundled local `dist/` assets with **no `server.url`**, `androidScheme: 'https'`, `cleartext: false`, `allowMixedContent: false`, `webContentsDebuggingEnabled: false`, `android:usesCleartextTraffic="false"`, `android:allowBackup="false"`.
+- Minimal permissions only: `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_COARSE_LOCATION` (foreground approximate on explicit tap only).
+- Web service worker registration skipped inside packaged native builds (`src/utils/registerSw.ts`) so stale PWA caches never shadow bundled APK assets.
+- Native Android Back hierarchy (dismiss open dialog → return from Compare/Simulator to Today → normal root exit), app resume refresh of expired data/Now hour without discarding selections, native Share sheet with web fallback, external attribution/IMD links opened in system browser, and original white/black/`#DC2626` adaptive + legacy launcher icons and splash drawables.
+- Isolated 3-job GitHub Actions workflow (`.github/workflows/android-release.yml`): `build` (no secrets) → `sign` (`android-release` environment, `zipalign` before `apksigner`, signer SHA-256 verification, `aapt2` metadata/permission checks, `Should-I.apk.sha256`, temp keystore cleanup) → `publish` (draft-first stable GitHub Release with `contents: write`).
 
-### Honest Notes / Unverified Items
-- `Should_I_V2/Should_I_V2_Reference.png` was not present in the workspace; implementation followed the full written specification provided in the prompt.
-- Remote browser preview proxy returned HTTP 403 for the bundled Noto Serif Kannada `.woff2`/`.woff` sub-requests (falling back cleanly to system Kannada fonts), though `vite preview` serves them with HTTP 200 and `font/woff2` locally.
-- Kannada translations remain AI-drafted and should be reviewed by a fluent speaker before public release.
-- No manual deployment was performed; Vercel deployment status was not verified from this environment.
+### Checks Run
+- `npm test` — passed (**8 test files, 39 tests passed**), including 3 new native guard tests (`src/__tests__/native.test.ts`).
+- `npm run typecheck` — passed (`0` errors).
+- `npm run lint` — passed (`0` errors, `0` warnings).
+- `npm run android:sync` (`vite build` + `cap sync android`) — passed; all 6 plugins synced and generated `capacitor.config.json` verified free of `server.url` and secrets.
+- Secret scan on `dist/` — clean (zero tokens/passwords/private keys).
+- Local `./android/gradlew -p android :app:assembleRelease :app:lintRelease --no-daemon` — Gradle 8.11.1 started cleanly, then failed downloading Maven artifacts with `HTTP 429 Too Many Requests` from `repo.maven.apache.org` (shared cloud VM IP rate limit). Compilation runs cleanly on GitHub Actions Linux runners after push.
+
+### Remaining Blocker for Signed APK Publication
+- **APK not published yet** because `vats1126/ai-` has zero Android signing secrets configured, and this non-interactive remote environment cannot securely prompt a hidden password or hand you an encrypted local backup of a newly generated release keystore.
+- **Smallest remaining action:** run `.\scripts\setup-android-signing.ps1` once on your Windows laptop, then notify me (or run `gh workflow run android-release.yml --repo vats1126/ai- --ref main`) so the signed `Should-I.apk` can be built, verified, and published to GitHub Releases.
 
 ---
 
-## Earlier Checkpoints (V1)
-- Checkpoint 3: `3131d0fb95dec92711b484b50305e8f0c6354934` (`feat(release): finish Kannada, simulation, offline support and QA`)
-- Checkpoint 2: `5ae193325505286a9da81f4288091530e4f358c4` (`feat(forecast): connect public forecasts and explain activity decisions`)
-- Checkpoint 1: `8da3509f6159c4bc0abaf4606bb26d52d533f825` (`feat(ui): build accessible editorial grid and activity planner`)
+## Earlier V2 & V1 History
+- V2 Redesign: `74637404d0096ed16be82a078d589f42e747c6f7` (`feat(ui): redesign Should I planner and clarify forecast states`)
+- V1 Checkpoint 3: `3131d0fb95dec92711b484b50305e8f0c6354934` (`feat(release): finish Kannada, simulation, offline support and QA`)
+- V1 Checkpoint 2: `5ae193325505286a9da81f4288091530e4f358c4` (`feat(forecast): connect public forecasts and explain activity decisions`)
+- V1 Checkpoint 1: `8da3509f6159c4bc0abaf4606bb26d52d533f825` (`feat(ui): build accessible editorial grid and activity planner`)

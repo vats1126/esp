@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_ACTIVITY_ID, getActivityConfig } from './config/activities';
-import { DEFAULT_CITY } from './config/cities';
+import { CACHE_TTL_MS, DEFAULT_CITY } from './config/cities';
 import { evaluateActivityDecision } from './engine/decisionEngine';
 import { floorToHourMs } from './engine/time';
 import {
@@ -13,6 +13,11 @@ import { useForecast } from './hooks/useForecast';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { getDictionary } from './i18n';
 import type { ActiveView, ActivityId, CityLocation, LanguageCode } from './types/forecast';
+import {
+  initNativeChrome,
+  registerNativeBackHandler,
+  registerNativeResumeHandler,
+} from './utils/native';
 import { buildShareSummary } from './utils/share';
 import { ActivityStrip } from './components/ActivityStrip';
 import { BottomNav } from './components/BottomNav';
@@ -170,6 +175,64 @@ export function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [sharePanelOpen, cityPanelOpen]);
+
+  // Configure Android status bar and hide native splash screen promptly.
+  useEffect(() => {
+    void initNativeChrome();
+  }, []);
+
+  // Native Android Back: dismiss open panel first, return from secondary view next, exit cleanly at root.
+  useEffect(() => {
+    return registerNativeBackHandler(() => {
+      if (sharePanelOpen) {
+        setSharePanelOpen(false);
+        shareButtonRef.current?.focus();
+        return true;
+      }
+      if (cityPanelOpen) {
+        setCityPanelOpen(false);
+        cityButtonRef.current?.focus();
+        return true;
+      }
+      if (activeView === 'simulator') {
+        const restored = savedLiveRef.current;
+        savedLiveRef.current = null;
+        if (restored) {
+          setSelectedActivityId(restored.activityId);
+          setSelectedStartMs(restored.startMs);
+        } else {
+          setSelectedStartMs(floorToHourMs(Date.now(), selectedCity.timezone));
+        }
+        setActiveView('today');
+        return true;
+      }
+      if (activeView === 'compare') {
+        setActiveView('today');
+        return true;
+      }
+      return false; // Root screen -> allow normal Android exit
+    });
+  }, [sharePanelOpen, cityPanelOpen, activeView, selectedCity.timezone]);
+
+  // On resume, update effective Now hour and refresh expired data without losing user selections.
+  useEffect(() => {
+    return registerNativeResumeHandler(() => {
+      const freshNow = Date.now();
+      const prevAnchor = floorToHourMs(nowMs, liveBundle.timezone);
+      const nextAnchor = floorToHourMs(freshNow, liveBundle.timezone);
+      setNowMs(freshNow);
+      if (!isSimulation && selectedStartMs === prevAnchor && nextAnchor !== prevAnchor) {
+        setSelectedStartMs(nextAnchor);
+      }
+      if (
+        !isSimulation &&
+        (liveBundle.lastFetchedAtMs === null ||
+          freshNow - liveBundle.lastFetchedAtMs >= CACHE_TTL_MS)
+      ) {
+        retry();
+      }
+    });
+  }, [nowMs, isSimulation, selectedStartMs, liveBundle.timezone, liveBundle.lastFetchedAtMs, retry]);
 
   const decision = useMemo(
     () =>

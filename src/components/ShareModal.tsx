@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Check, Copy, Share2, X } from 'lucide-react';
 import type { Dictionary } from '../i18n';
 import type { DataSourceMode } from '../types/forecast';
+import { isNativePlatform, shareAdvisoryText } from '../utils/native';
 
 interface ShareModalProps {
   dict: Dictionary;
@@ -12,7 +13,8 @@ interface ShareModalProps {
 
 export function ShareModal({ dict, summaryText, mode, onClose }: ShareModalProps) {
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
-  const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  const canNativeShare =
+    isNativePlatform() || (typeof navigator !== 'undefined' && typeof navigator.share === 'function');
 
   const handleCopy = async () => {
     try {
@@ -24,14 +26,7 @@ export function ShareModal({ dict, summaryText, mode, onClose }: ShareModalProps
   };
 
   const handleNativeShare = async () => {
-    try {
-      await navigator.share({
-        title: dict.appName,
-        text: summaryText,
-      });
-    } catch {
-      // User cancelled or share failed; keep modal open silently.
-    }
+    await shareAdvisoryText(dict.appName, summaryText);
   };
 
   return (

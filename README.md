@@ -164,6 +164,49 @@ Because the app is a static Vite build with no server secrets, it can be hosted 
 
 ---
 
+## Android APK Packaging & Release (Capacitor 7)
+
+The app is packaged as an installable Android APK (`in.shouldi.planner`, launcher name **Should I?**, version `1.0.0`, `versionCode 1`, minimum **Android 6.0 / API 23**, target **Android 15 / API 35**) with **locally bundled web assets** (`dist/`) — not a remote website wrapper.
+
+> **Important:** Deploying the web app to Vercel alone does **not** update the bundled assets inside an installed Android APK. Bump `versionName` and `versionCode` in [android/app/build.gradle](android/app/build.gradle) and run the Android release workflow to publish a new APK.
+
+### Toolchain Versions (Pinned in CI)
+- **Capacitor:** `7.6.11` (`core`, `cli`, `android`) + plugins `@capacitor/app@7.1.2`, `@capacitor/browser@7.0.5`, `@capacitor/geolocation@7.1.8`, `@capacitor/share@7.0.4`, `@capacitor/splash-screen@7.0.5`, `@capacitor/status-bar@7.0.6`
+- **Node.js:** `22`
+- **JDK:** `21` (Temurin)
+- **Gradle / AGP:** Gradle `8.11.1` wrapper, AGP `8.7.2`, Compile/Target SDK `35`, Build Tools `35.0.0`, Min SDK `23`
+
+### One-Time Signing Setup (Windows PowerShell)
+Run once on your own laptop to generate a dedicated long-lived PKCS12 release keystore outside the repo (`%USERPROFILE%\.android\should-i-release.p12`) and upload signing secrets to GitHub via `gh` stdin:
+
+```powershell
+.\scripts\setup-android-signing.ps1
+```
+
+Back up `should-i-release.p12` to an encrypted offline location and save the password separately in a password manager. Never commit keystores, passwords, or `.b64` files.
+
+### Rebuild, Sync & Trigger a Release
+
+```powershell
+# Rebuild web bundle and sync assets into android/
+npm run android:sync
+
+# Trigger the isolated build -> sign -> publish workflow on GitHub Actions
+gh workflow run android-release.yml --repo vats1126/ai- --ref main
+```
+
+For each subsequent Android release:
+1. Bump `versionName` (e.g. `"1.0.1"`) and strictly increment `versionCode` (e.g. `2`) in `android/app/build.gradle`.
+2. Commit and push to `main`.
+3. Run `gh workflow run android-release.yml --repo vats1126/ai- --ref main` (or use **Actions → Android Release APK → Run workflow** on GitHub).
+
+### Installing on Android
+1. Download `Should-I.apk` from the verified GitHub Release (`android-v1.0.0`). Because this repository is private, download requires signed-in access to `vats1126/ai-`.
+2. Open the APK on your Android phone and permit installation from your browser or file manager if prompted.
+3. Future releases signed with the same certificate update in place without losing saved preferences.
+
+---
+
 ## Assignment Mapping Table
 
 | Requirement | UI Screen / Element | Primary Source Files |
