@@ -122,6 +122,7 @@ export function buildSimulationBundle(
     location: DEFAULT_CITY,
     timezone: DEFAULT_CITY.timezone,
     mode: 'sample',
+    phase: 'ready',
     points: buildSimulationPoints(overrides),
     weatherStatus: { state: 'ready', fetchedAtMs: SIMULATION_START_MS },
     airStatus: { state: 'ready', fetchedAtMs: SIMULATION_START_MS },

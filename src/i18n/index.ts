@@ -2,6 +2,14 @@ import { en, type Dictionary } from './en';
 import { kn } from './kn';
 import type { LanguageCode, ReasonDetail } from '../types/forecast';
 import { formatTimeShort } from '../engine/time';
+import {
+  formatAqiValue,
+  formatHumidityValue,
+  formatRainValue,
+  formatTempValue,
+  formatUvValue,
+  formatWindValue,
+} from '../utils/formatters';
 
 export type { Dictionary };
 
@@ -113,9 +121,15 @@ export function formatMeasuredValue(reason: ReasonDetail, dict: Dictionary): str
     return `${describeWeatherCode(reason.weatherCode ?? reason.value ?? null, dict)} (${reason.weatherCode ?? reason.value ?? '?'})`;
   }
   if (reason.value === null || reason.value === undefined) return dict.whyNoData;
-  if (reason.unit === '%') return `${Math.round(reason.value)}%`;
-  if (reason.unit === '°C') return `${Math.round(reason.value)}°C`;
-  if (reason.unit === 'km/h') return `${Math.round(reason.value)} km/h`;
-  if (reason.unit === 'US AQI') return `${Math.round(reason.value)} US AQI`;
-  return String(Math.round(reason.value * 10) / 10);
+  if (reason.factor === 'uvIndex') return formatUvValue(reason.value) ?? dict.whyNoData;
+  if (reason.factor === 'usAqi' || reason.unit === 'US AQI') {
+    const aqi = formatAqiValue(reason.value);
+    return aqi ? `${aqi} US AQI` : dict.whyNoData;
+  }
+  if (reason.factor === 'precipitationProbability') return formatRainValue(reason.value) ?? dict.whyNoData;
+  if (reason.factor === 'humidity') return formatHumidityValue(reason.value) ?? dict.whyNoData;
+  if (reason.unit === '%') return formatRainValue(reason.value) ?? dict.whyNoData;
+  if (reason.unit === '°C') return formatTempValue(reason.value) ?? dict.whyNoData;
+  if (reason.unit === 'km/h') return formatWindValue(reason.value) ?? dict.whyNoData;
+  return formatUvValue(reason.value) ?? dict.whyNoData;
 }

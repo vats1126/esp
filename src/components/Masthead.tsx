@@ -1,44 +1,31 @@
 import type { RefObject } from 'react';
-import { GitCompare, Languages, MapPin, Share2, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, GitCompare, Languages, MapPin, SlidersHorizontal } from 'lucide-react';
 import type { Dictionary } from '../i18n';
-import type { CityLocation } from '../types/forecast';
+import type { ActiveView, CityLocation } from '../types/forecast';
 
 interface MastheadProps {
   dict: Dictionary;
   city: CityLocation;
-  isSimulation: boolean;
+  activeView: ActiveView;
   cityPanelOpen: boolean;
-  comparePanelOpen: boolean;
-  sharePanelOpen: boolean;
   cityButtonRef: RefObject<HTMLButtonElement | null>;
-  compareButtonRef: RefObject<HTMLButtonElement | null>;
-  simButtonRef: RefObject<HTMLButtonElement | null>;
-  shareButtonRef: RefObject<HTMLButtonElement | null>;
+  onNavigateView: (view: ActiveView) => void;
   onToggleCityPanel: () => void;
-  onToggleComparePanel: () => void;
-  onToggleSimulation: () => void;
-  onToggleSharePanel: () => void;
   onToggleLanguage: () => void;
 }
 
 export function Masthead({
   dict,
   city,
-  isSimulation,
+  activeView,
   cityPanelOpen,
-  comparePanelOpen,
-  sharePanelOpen,
   cityButtonRef,
-  compareButtonRef,
-  simButtonRef,
-  shareButtonRef,
+  onNavigateView,
   onToggleCityPanel,
-  onToggleComparePanel,
-  onToggleSimulation,
-  onToggleSharePanel,
   onToggleLanguage,
 }: MastheadProps) {
-  const cityLabel = city.isCurrentLocation
+  const cityShort = city.isCurrentLocation ? dict.currentLocationLabel : city.name;
+  const cityFull = city.isCurrentLocation
     ? dict.currentLocationLabel
     : city.admin1
       ? `${city.name}, ${city.admin1}`
@@ -47,72 +34,64 @@ export function Masthead({
   return (
     <header className="masthead">
       <div className="brand-group">
-        <a href="#main-decision" className="wordmark">
-          {dict.appName}
-        </a>
+        <button
+          type="button"
+          className="wordmark"
+          onClick={() => onNavigateView('today')}
+        >
+          <span>{dict.appName}</span>
+          <span className="wordmark-dot" aria-hidden="true" />
+        </button>
         <span className="wordmark-tag">{dict.tagline}</span>
       </div>
 
-      <nav className="masthead-controls" aria-label={dict.appName}>
+      <div className="masthead-controls">
         <button
           ref={cityButtonRef}
           type="button"
-          className="btn"
+          className="btn-location"
           aria-expanded={cityPanelOpen}
           aria-controls="city-search-panel"
           onClick={onToggleCityPanel}
-          aria-label={`${dict.locationButtonLabel}: ${cityLabel}`}
+          aria-label={`${dict.locationButtonLabel}: ${cityFull}`}
         >
-          <MapPin size={16} aria-hidden="true" />
-          <span>{city.isCurrentLocation ? dict.currentLocationLabel : city.name}</span>
+          <MapPin size={15} aria-hidden="true" />
+          <span>{cityShort}</span>
+          <ChevronDown size={14} aria-hidden="true" />
         </button>
 
-        <button
-          ref={simButtonRef}
-          type="button"
-          className={`btn ${isSimulation ? 'btn-accent' : 'btn-quiet'}`}
-          aria-expanded={isSimulation}
-          aria-controls="simulation-panel"
-          onClick={onToggleSimulation}
-        >
-          <SlidersHorizontal size={16} aria-hidden="true" />
-          <span>{isSimulation ? dict.simulationExit : dict.simulationOpen}</span>
-        </button>
+        <nav className="masthead-desktop-nav" aria-label={dict.navAria}>
+          <button
+            type="button"
+            className="btn-nav-ghost"
+            aria-current={activeView === 'compare' ? 'page' : undefined}
+            onClick={() => onNavigateView(activeView === 'compare' ? 'today' : 'compare')}
+          >
+            <GitCompare size={15} aria-hidden="true" />
+            <span>{dict.compareOpen}</span>
+          </button>
 
-        <button
-          ref={compareButtonRef}
-          type="button"
-          className="btn btn-quiet"
-          aria-expanded={comparePanelOpen}
-          aria-controls="compare-panel"
-          onClick={onToggleComparePanel}
-        >
-          <GitCompare size={16} aria-hidden="true" />
-          <span>{comparePanelOpen ? dict.compareClose : dict.compareOpen}</span>
-        </button>
-
-        <button
-          ref={shareButtonRef}
-          type="button"
-          className="btn btn-quiet"
-          aria-expanded={sharePanelOpen}
-          aria-controls="share-panel"
-          onClick={onToggleSharePanel}
-        >
-          <Share2 size={16} aria-hidden="true" />
-          <span>{dict.shareOpen}</span>
-        </button>
+          <button
+            type="button"
+            className="btn-nav-ghost"
+            aria-current={activeView === 'simulator' ? 'page' : undefined}
+            onClick={() => onNavigateView(activeView === 'simulator' ? 'today' : 'simulator')}
+          >
+            <SlidersHorizontal size={15} aria-hidden="true" />
+            <span>{dict.simulationOpen}</span>
+          </button>
+        </nav>
 
         <button
           type="button"
-          className="btn btn-quiet"
+          className="lang-toggle"
           onClick={onToggleLanguage}
           aria-label={dict.switchLanguageAria}
         >
-          <Languages size={16} aria-hidden="true" />
+          <Languages size={14} aria-hidden="true" />
           <span>{dict.switchLanguage}</span>
         </button>
-      </nav>
+      </div>
     </header>
   );
 }

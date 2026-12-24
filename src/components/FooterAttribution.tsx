@@ -7,7 +7,7 @@ interface FooterAttributionProps {
 export function FooterAttribution({ dict }: FooterAttributionProps) {
   return (
     <footer className="site-footer full-width" aria-label={dict.footer.heading}>
-      <h2 className="reveal" style={{ margin: '0 0 0.25rem', fontSize: 'clamp(1.25rem, 2.2vw, 1.65rem)' }}>
+      <h2 style={{ margin: '0 0 0.25rem', fontSize: 'clamp(1.25rem, 2.2vw, 1.65rem)', color: 'var(--ink)' }}>
         {dict.footer.heading}
       </h2>
       <p>{dict.footer.attributionText}</p>

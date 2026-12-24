@@ -17,6 +17,7 @@ import type {
   CityLocation,
   DataSourceMode,
   ForecastBundle,
+  ForecastPhase,
   ProviderStatus,
 } from '../types/forecast';
 
@@ -30,62 +31,98 @@ function toProviderErrorStatus(err: unknown): Pick<ProviderStatus, 'errorCode' |
   };
 }
 
-function makeEmptyBundle(city: CityLocation): ForecastBundle {
+const NULL_CITY: CityLocation = {
+  id: 'none',
+  name: '',
+  country: 'India',
+  countryCode: 'IN',
+  latitude: 0,
+  longitude: 0,
+  timezone: 'Asia/Kolkata',
+};
+
+function makeLoadingBundle(city: CityLocation): ForecastBundle {
   return {
     location: city,
     timezone: city.timezone,
     mode: 'unavailable',
+    phase: 'loading',
     points: [],
-    weatherStatus: { state: 'idle', fetchedAtMs: null },
-    airStatus: { state: 'idle', fetchedAtMs: null },
+    weatherStatus: { state: 'loading', fetchedAtMs: null },
+    airStatus: { state: 'loading', fetchedAtMs: null },
     lastFetchedAtMs: null,
   };
 }
 
-function deriveMode(
+function deriveModeAndPhase(
   weatherStatus: ProviderStatus,
   airStatus: ProviderStatus,
   pointCount: number,
-): DataSourceMode {
-  if (pointCount === 0) return 'unavailable';
-  const anyStale = Boolean(weatherStatus.isStale || airStatus.isStale);
-  const anyReady = weatherStatus.state === 'ready' || airStatus.state === 'ready';
-  if (anyStale && !anyReady) return 'stale';
-  if (anyReady) return 'live';
-  if (anyStale) return 'stale';
-  return 'unavailable';
+  stillFetching: boolean,
+): { mode: DataSourceMode; phase: ForecastPhase } {
+  const weatherReady = weatherStatus.state === 'ready';
+  const airReady = airStatus.state === 'ready';
+  const weatherStale = weatherStatus.state === 'stale';
+  const airStale = airStatus.state === 'stale';
+  const weatherErr = weatherStatus.state === 'error';
+  const airErr = airStatus.state === 'error';
+
+  if (stillFetching) {
+    if (pointCount === 0) {
+      return { mode: 'unavailable', phase: 'loading' };
+    }
+    const mode: DataSourceMode = weatherReady || airReady ? 'live' : 'stale';
+    return { mode, phase: 'refreshing' };
+  }
+
+  if (pointCount === 0) {
+    return { mode: 'unavailable', phase: 'failed' };
+  }
+
+  if (weatherReady && airReady) {
+    return { mode: 'live', phase: 'ready' };
+  }
+
+  if ((weatherStale && airStale) || ((weatherStale || airStale) && !weatherReady && !airReady)) {
+    return { mode: 'stale', phase: 'stale' };
+  }
+
+  if ((weatherReady && (airErr || airStale)) || (airReady && (weatherErr || weatherStale))) {
+    return { mode: 'live', phase: 'partial' };
+  }
+
+  return { mode: 'unavailable', phase: 'failed' };
 }
 
 export interface UseForecastResult {
   bundle: ForecastBundle;
   isLoading: boolean;
   retry: () => void;
+  refresh: () => void;
 }
 
 /**
  * Fetch weather and air-quality forecasts independently for a given city.
+ * - Distinct lifecycle phases: loading, refreshing, ready, partial, stale, failed.
+ * - Never flashes "missing data" while initial requests are pending.
+ * - Never displays one city's values under another city's name.
  * - Uses 20-minute cache keyed by coarse coordinates & endpoint.
- * - Aborts superseded requests when the city changes or retry is triggered.
- * - Surfaces stale cached data explicitly as a timestamped reference only.
- * - Never silently substitutes sample fixtures.
+ * - Aborts superseded requests when the city changes or refresh is triggered.
  */
 export function useForecast(city: CityLocation | null): UseForecastResult {
   const [reloadNonce, setReloadNonce] = useState(0);
-  const [bundle, setBundle] = useState<ForecastBundle>(() =>
-    city ? makeEmptyBundle(city) : makeEmptyBundle({
-      id: 'none',
-      name: '',
-      country: 'India',
-      countryCode: 'IN',
-      latitude: 0,
-      longitude: 0,
-      timezone: 'Asia/Kolkata',
-    }),
+  const [stateBundle, setStateBundle] = useState<ForecastBundle>(() =>
+    makeLoadingBundle(city ?? NULL_CITY),
   );
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState<boolean>(Boolean(city));
   const abortRef = useRef<AbortController | null>(null);
+  const lastCityIdRef = useRef<string | null>(null);
 
   const retry = useCallback(() => {
+    setReloadNonce((n) => n + 1);
+  }, []);
+
+  const refresh = useCallback(() => {
     setReloadNonce((n) => n + 1);
   }, []);
 
@@ -99,12 +136,15 @@ export function useForecast(city: CityLocation | null): UseForecastResult {
     const controller = new AbortController();
     abortRef.current = controller;
 
+    const isSameCity = lastCityIdRef.current === city.id;
+    lastCityIdRef.current = city.id;
+
     const coarseLat = coarsenCoordinate(city.latitude);
     const coarseLon = coarsenCoordinate(city.longitude);
     const weatherKey = buildForecastCacheKey('weather', coarseLat, coarseLon, city.timezone);
     const airKey = buildForecastCacheKey('air', coarseLat, coarseLon, city.timezone);
 
-    const forceNetwork = reloadNonce > 0;
+    const forceNetwork = reloadNonce > 0 && isSameCity;
     const cachedWeather = readCache<WeatherSeriesPoint[]>(weatherKey);
     const cachedAir = readCache<AirSeriesPoint[]>(airKey);
 
@@ -116,26 +156,42 @@ export function useForecast(city: CityLocation | null): UseForecastResult {
     const needWeatherFetch = forceNetwork || !cachedWeather?.isFresh;
     const needAirFetch = forceNetwork || !cachedAir?.isFresh;
 
-    if (!needWeatherFetch && cachedWeather) {
+    if (cachedWeather && (forceNetwork || cachedWeather.isFresh)) {
       weatherPoints = cachedWeather.entry.data;
-      weatherStatus = { state: 'ready', fetchedAtMs: cachedWeather.entry.fetchedAtMs };
+      weatherStatus = {
+        state: cachedWeather.isFresh ? 'ready' : 'stale',
+        fetchedAtMs: cachedWeather.entry.fetchedAtMs,
+        isStale: !cachedWeather.isFresh,
+      };
     }
-    if (!needAirFetch && cachedAir) {
+    if (cachedAir && (forceNetwork || cachedAir.isFresh)) {
       airPoints = cachedAir.entry.data;
-      airStatus = { state: 'ready', fetchedAtMs: cachedAir.entry.fetchedAtMs };
+      airStatus = {
+        state: cachedAir.isFresh ? 'ready' : 'stale',
+        fetchedAtMs: cachedAir.entry.fetchedAtMs,
+        isStale: !cachedAir.isFresh,
+      };
     }
 
-    const commit = (nextTz = city.timezone) => {
+    const commit = (stillFetching: boolean, nextTz = city.timezone) => {
       if (controller.signal.aborted) return;
       const points = mergeProviderSeries(weatherPoints, airPoints);
       const timestamps = [weatherStatus.fetchedAtMs, airStatus.fetchedAtMs].filter(
         (t): t is number => t !== null,
       );
       const lastFetchedAtMs = timestamps.length > 0 ? Math.min(...timestamps) : null;
-      setBundle({
+      const { mode, phase } = deriveModeAndPhase(
+        weatherStatus,
+        airStatus,
+        points.length,
+        stillFetching,
+      );
+
+      setStateBundle({
         location: city,
         timezone: nextTz,
-        mode: deriveMode(weatherStatus, airStatus, points.length),
+        mode,
+        phase,
         points,
         weatherStatus: { ...weatherStatus },
         airStatus: { ...airStatus },
@@ -144,14 +200,20 @@ export function useForecast(city: CityLocation | null): UseForecastResult {
     };
 
     if (!needWeatherFetch && !needAirFetch) {
-      commit(city.timezone);
+      commit(false, city.timezone);
       setIsLoading(false);
       return () => controller.abort();
     }
 
-    // Show fresh cached provider immediately while fetching the missing/stale one.
+    // Never keep another city's forecast on screen under the new city name.
+    if (!isSameCity && weatherPoints.length === 0 && airPoints.length === 0) {
+      setStateBundle(makeLoadingBundle(city));
+    } else if (weatherPoints.length > 0 || airPoints.length > 0) {
+      commit(true, city.timezone);
+    } else {
+      setStateBundle(makeLoadingBundle(city));
+    }
     setIsLoading(true);
-    commit(city.timezone);
 
     const tasks: Promise<void>[] = [];
     let resolvedTz = city.timezone;
@@ -226,7 +288,7 @@ export function useForecast(city: CityLocation | null): UseForecastResult {
 
     void Promise.all(tasks).finally(() => {
       if (controller.signal.aborted) return;
-      commit(resolvedTz);
+      commit(false, resolvedTz);
       setIsLoading(false);
     });
 
@@ -235,5 +297,10 @@ export function useForecast(city: CityLocation | null): UseForecastResult {
     };
   }, [city, reloadNonce]);
 
-  return { bundle, isLoading, retry };
+  // Hard guard against cross-city leakage during synchronous render immediately after city switch.
+  const bundle =
+    city && stateBundle.location.id !== city.id ? makeLoadingBundle(city) : stateBundle;
+  const effectiveLoading = isLoading || (Boolean(city) && stateBundle.location.id !== city?.id);
+
+  return { bundle, isLoading: effectiveLoading, retry, refresh };
 }

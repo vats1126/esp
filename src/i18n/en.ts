@@ -1,4 +1,12 @@
 import type { ActivityId, AqiCategoryKey, FactorId, ReasonSource, UvCategoryKey, VerdictKey } from '../types/forecast';
+import {
+  formatAqiValue,
+  formatHumidityNumber,
+  formatRainNumber,
+  formatTempNumber,
+  formatUvValue,
+  formatWindNumber,
+} from '../utils/formatters';
 
 export interface Dictionary {
   appName: string;
@@ -7,10 +15,15 @@ export interface Dictionary {
   languageLabel: string;
   switchLanguage: string;
   switchLanguageAria: string;
+  navAria: string;
+  navToday: string;
+  navCompare: string;
+  navSimulator: string;
+  backToToday: string;
   locationButtonLabel: string;
   currentLocationLabel: string;
-  menuOpen: string;
-  menuClose: string;
+  activitiesStripAria: string;
+  moreActivitiesHint: string;
   compareOpen: string;
   compareClose: string;
   simulationOpen: string;
@@ -21,6 +34,7 @@ export interface Dictionary {
   simulationScopeNote: string;
   simulationStartLabel: string;
   simulationReset: string;
+  simulationLiveResultLabel: string;
   simulationControls: {
     usAqi: string;
     uvIndex: string;
@@ -68,14 +82,34 @@ export interface Dictionary {
   defaultCityBadge: string;
   close: string;
   retry: string;
+  refresh: string;
   now: string;
   today: string;
   tomorrow: string;
   resetToNow: string;
+  planYourDay: string;
   hourlyStripLabel: string;
+  prevHours: string;
+  nextHours: string;
+  recommendedBadge: string;
+  selectedBadge: string;
+  rainLabel: (pct: string) => string;
+  timelineStatus: {
+    good: string;
+    caution: string;
+    avoid: string;
+    unknown: string;
+    umbrellaDry: string;
+    umbrellaMaybe: string;
+    umbrellaTake: string;
+    umbrellaStorm: string;
+  };
   activitiesHeading: string;
-  readingsHeading: string;
+  conditionsHeading: string;
+  allReadingsShow: string;
+  allReadingsHide: string;
   hoursShort: (n: number) => string;
+  durationWindows: (n: number) => string;
   durationAssessed: (n: number) => string;
   whyToggleShow: string;
   whyToggleHide: string;
@@ -92,9 +126,11 @@ export interface Dictionary {
   whyCricketDaylightNote: string;
   overlayWarningHeading: string;
   missingDataNotice: (factors: string) => string;
-  alternativePrefix: string;
+  betterTimeToday: string;
+  betterTimeTomorrow: string;
+  betterTimeGeneric: string;
+  chooseThisTime: string;
   alternativeNone: string;
-  alternativeApply: string;
   alternativeImprovement: {
     no_storm: string;
     daylight: string;
@@ -111,6 +147,9 @@ export interface Dictionary {
     stale: string;
     unavailable: string;
     loading: string;
+    checkingCity: (city: string) => string;
+    updating: string;
+    partial: string;
     offline: string;
     sampleDetail: string;
     staleWarning: string;
@@ -204,10 +243,14 @@ export interface Dictionary {
     cityA: string;
     cityB: string;
     pickCityB: string;
+    changeCityB: string;
+    loadingCity: (name: string) => string;
     outcomeA: (name: string) => string;
     outcomeB: (name: string) => string;
-    outcomeTie: string;
+    outcomeTie: (activity: string) => string;
     outcomeIncomplete: string;
+    diffHeading: string;
+    metricColumn: string;
     sameTimeNote: string;
     notSelected: string;
   };
@@ -230,27 +273,33 @@ export interface Dictionary {
 
 export const en: Dictionary = {
   appName: 'Should I?',
-  tagline: 'Plain-language daily activity planner for India',
+  tagline: 'Daily activity planner for India',
   skipToContent: 'Skip to main decision',
   languageLabel: 'Language',
   switchLanguage: 'ಕನ್ನಡ',
   switchLanguageAria: 'Switch language to Kannada',
+  navAria: 'Primary views',
+  navToday: 'Today',
+  navCompare: 'Compare',
+  navSimulator: 'Simulator',
+  backToToday: 'Back to Today',
   locationButtonLabel: 'Change city',
   currentLocationLabel: 'Current location',
-  menuOpen: 'Menu',
-  menuClose: 'Close menu',
+  activitiesStripAria: 'Choose activity',
+  moreActivitiesHint: 'Swipe for more activities',
   compareOpen: 'Compare',
   compareClose: 'Close comparison',
-  simulationOpen: 'Try a scenario',
+  simulationOpen: 'Simulator',
   simulationBadge: 'Simulation',
   simulationExit: 'Exit simulation',
-  simulationTitle: 'Simulation — Mysuru sample day',
+  simulationTitle: 'Try a scenario',
   simulationIntro:
-    'These are invented demonstration values for testing decisions offline. Your saved city, cache, and real forecast are not changed.',
+    'Adjust these sample Mysuru values to see how advice changes. Works offline and never alters your saved city, cache, or real forecast.',
   simulationScopeNote:
-    'Controls adjust the first three hourly intervals (10:00 am–12:59 pm IST). Later hours stay independent so better windows can still appear.',
+    'Sliders modify the first three hours (10:00 am–12:59 pm IST). Later hours stay unchanged so better windows can appear.',
   simulationStartLabel: 'Simulated start',
   simulationReset: 'Reset preset',
+  simulationLiveResultLabel: 'Live scenario result',
   simulationControls: {
     usAqi: 'US AQI (estimate)',
     uvIndex: 'UV index',
@@ -259,18 +308,18 @@ export const en: Dictionary = {
     humidity: 'Humidity (%)',
     windSpeed: 'Wind speed (km/h)',
     stormToggle: 'Thunderstorm forecast (WMO 95)',
-    stormOn: 'Thunderstorm ON',
-    stormOff: 'Thunderstorm OFF',
+    stormOn: 'On',
+    stormOff: 'Off',
   },
   shareOpen: 'Share',
   shareTitle: 'Share advisory summary',
   shareClose: 'Close share panel',
   shareCopy: 'Copy text',
-  shareCopied: 'Advisory copied to clipboard.',
+  shareCopied: 'Copied to clipboard.',
   shareNative: 'Share…',
   shareCopyFailed: 'Could not copy automatically. Select the text below to copy.',
   shareSimBanner: 'This message is marked as a SIMULATION using invented Mysuru values.',
-  sharePrivacyNote: 'No coordinates or personal identifiers are included.',
+  sharePrivacyNote: 'No coordinates or personal details are included.',
   shareLabels: {
     city: 'City',
     time: 'Time',
@@ -291,7 +340,7 @@ export const en: Dictionary = {
   citySearchDefaultAction: 'Use Mysuru (default)',
   citySearchUseGps: 'Use current location',
   citySearchGpsHint:
-    'Your browser shares a coarse coordinate pair (rounded to ~1 km) with Open-Meteo to fetch the forecast. Exact GPS coordinates are never stored.',
+    'Shares a coarse location (rounded to ~1 km) with Open-Meteo for the forecast. Exact GPS coordinates are never stored.',
   citySearchGpsWorking: 'Requesting location…',
   citySearchGpsDenied: 'Location permission was declined. Use city search instead.',
   citySearchGpsError: 'Could not determine your location. Use city search instead.',
@@ -299,17 +348,37 @@ export const en: Dictionary = {
     'Your location appears outside India. Showing its local timezone — or pick an Indian city manually.',
   defaultCityBadge: 'Default',
   close: 'Close',
-  retry: 'Retry forecast',
+  retry: 'Retry',
+  refresh: 'Refresh',
   now: 'Now',
   today: 'Today',
   tomorrow: 'Tomorrow',
-  resetToNow: 'Reset to Now',
+  resetToNow: 'Back to Now',
+  planYourDay: 'Plan your day',
   hourlyStripLabel: 'Choose forecast start hour',
+  prevHours: 'Earlier hours',
+  nextHours: 'Later hours',
+  recommendedBadge: 'Suggested',
+  selectedBadge: 'Selected',
+  rainLabel: (pct) => `Rain ${pct}`,
+  timelineStatus: {
+    good: 'Good',
+    caution: 'Caution',
+    avoid: 'Avoid',
+    unknown: 'No data',
+    umbrellaDry: 'Dry',
+    umbrellaMaybe: 'Maybe',
+    umbrellaTake: 'Take',
+    umbrellaStorm: 'Storm',
+  },
   activitiesHeading: 'Activities',
-  readingsHeading: 'Key readings for this window',
+  conditionsHeading: 'Conditions',
+  allReadingsShow: 'All readings',
+  allReadingsHide: 'Hide readings',
   hoursShort: (n) => `${n}h`,
-  durationAssessed: (n) => (n === 1 ? '1-hour window' : `${n}-hour window`),
-  whyToggleShow: 'Why?',
+  durationWindows: (n) => (n === 1 ? '1-hour windows' : `${n}-hour windows`),
+  durationAssessed: (n) => (n === 1 ? '1 hour' : `${n} hours`),
+  whyToggleShow: 'Why this advice?',
   whyToggleHide: 'Hide details',
   whyHeading: 'Why this advice?',
   whyRuleSourceLabel: 'Basis',
@@ -317,55 +386,60 @@ export const en: Dictionary = {
   whyMeasuredLabel: 'Worst reading',
   whyPeriodLabel: 'Period assessed',
   whyNoData: 'Unavailable',
-  whyNoTriggeredRules: 'No caution or postponement rule triggered in the assessed window.',
+  whyNoTriggeredRules: 'Nothing flagged for caution or delay during this period.',
   whyPeakRainNote:
-    'Rain chance is the highest single-hour probability across touched intervals (not summed across hours).',
+    'Rain chance shows the highest single-hour probability across this window (never summed across hours).',
   whyRegionalModelNote:
     'US AQI, PM2.5, PM10, and UV are modelled regional estimates (CAMS ~45 km grid), not Indian NAQI or street-level station readings.',
   whyAssumptionsNote:
-    'Thresholds labelled “App planning rule” are adjustable v1 design assumptions, not government mandates or medical advice.',
+    'Rules labelled “App planning rule” are adjustable design assumptions, not government mandates or medical advice.',
   whyCricketDaylightNote:
-    'Cricket assumes an unlit ground and requires daylight throughout the full 2-hour window.',
-  overlayWarningHeading: 'Separate outdoor warning',
-  missingDataNotice: (factors) => `Missing required data: ${factors}. Confident favourable advice is paused.`,
-  alternativePrefix: 'Better window',
-  alternativeNone: 'No strictly better complete window found in the next 24 hours.',
-  alternativeApply: 'Jump to this time',
+    'Cricket assumes an unlit ground and checks for daylight across the full 2-hour window.',
+  overlayWarningHeading: 'Outdoor warning',
+  missingDataNotice: (factors) => `Missing ${factors}. Confident advice is paused until data arrives.`,
+  betterTimeToday: 'Better time today',
+  betterTimeTomorrow: 'Better time tomorrow',
+  betterTimeGeneric: 'Better time',
+  chooseThisTime: 'Choose this time',
+  alternativeNone: 'No clearly better full window in the next 24 hours.',
   alternativeImprovement: {
     no_storm: 'no thunderstorm forecast',
     daylight: 'full daylight for the match',
-    lower_uv: (from, to) => `lower UV (${from} → ${to})`,
-    lower_aqi: (from, to) => `lower US AQI estimate (${from} → ${to})`,
-    lower_rain: (from, to) => `lower peak rain chance (${from}% → ${to}%)`,
-    cooler: (from, to) => `cooler feels-like (${from}°C → ${to}°C)`,
-    calmer_wind: (from, to) => `calmer wind (${from} → ${to} km/h)`,
-    lower_humidity: (from, to) => `lower humidity (${from}% → ${to}%)`,
+    lower_uv: (from, to) => `lower UV (${formatUvValue(from) ?? from} → ${formatUvValue(to) ?? to})`,
+    lower_aqi: (from, to) => `lower US AQI estimate (${formatAqiValue(from) ?? from} → ${formatAqiValue(to) ?? to})`,
+    lower_rain: (from, to) => `lower peak rain chance (${formatRainNumber(from)}% → ${formatRainNumber(to)}%)`,
+    cooler: (from, to) => `cooler feels-like (${formatTempNumber(from)}°C → ${formatTempNumber(to)}°C)`,
+    calmer_wind: (from, to) => `calmer wind (${formatWindNumber(from)} → ${formatWindNumber(to)} km/h)`,
+    lower_humidity: (from, to) => `lower humidity (${formatHumidityNumber(from)}% → ${formatHumidityNumber(to)}%)`,
   },
   status: {
-    sample: 'Simulation · Mysuru',
-    live: 'Live forecast',
-    stale: 'Stale reference',
-    unavailable: 'Forecast unavailable',
-    loading: 'Updating forecast…',
+    sample: 'Simulation',
+    live: 'Live',
+    stale: 'Cached reference',
+    unavailable: 'Unavailable',
+    loading: 'Loading forecast…',
+    checkingCity: (city) => `Checking ${city} forecast…`,
+    updating: 'Updating…',
+    partial: 'Partial forecast',
     offline: 'Offline',
     sampleDetail:
-      'Invented Mysuru daytime scenario (starts 10:00 am IST). Not a live observation.',
+      'Invented Mysuru scenario (starts 10:00 am IST). Not live weather.',
     staleWarning:
-      'Showing previously fetched forecast as a timestamped reference only — not current advice.',
-    forecastPeriod: 'Forecast period',
+      'Showing an earlier cached forecast as a reference only — not current advice.',
+    forecastPeriod: 'Period',
     localTime: 'Local time',
-    lastUpdated: 'Last fetched',
+    lastUpdated: 'Fetched',
     neverFetched: 'Not fetched yet',
-    airUnavailable: 'Air quality & UV provider unavailable',
-    weatherUnavailable: 'Weather provider unavailable',
+    airUnavailable: 'Air quality & UV unavailable',
+    weatherUnavailable: 'Weather unavailable',
     rateLimitError: 'Forecast provider rate limit reached. Try again later.',
     timeoutError: 'Forecast request timed out.',
-    networkError: 'Network error while reaching the forecast provider.',
+    networkError: 'Could not reach the forecast provider.',
     invalidResponseError: 'Forecast provider returned an unexpected response.',
     httpError: 'Forecast provider returned an error.',
     offlineError: 'You appear to be offline.',
-    weatherReady: 'Weather forecast ready',
-    airReady: 'Air quality & UV estimate ready',
+    weatherReady: 'Weather ready',
+    airReady: 'Air & UV ready',
     loadSample: 'Try a scenario',
     exitSample: 'Exit simulation',
     detailsAria: 'Forecast status details',
@@ -376,18 +450,18 @@ export const en: Dictionary = {
       question: 'Should I go jogging?',
       shortDesc: '1 hr · Air, UV, heat, rain, wind',
       verdicts: {
-        go_ahead: 'Looks suitable for a jog.',
-        go_with_caution: 'Jog with simple precautions.',
+        go_ahead: 'Good time for a jog.',
+        go_with_caution: 'You can jog with simple precautions.',
         postpone: 'Better to postpone your jog.',
-        wait: 'Wait before heading out.',
-        insufficient_data: 'Not enough data to advise yet.',
+        wait: 'Wait for drier weather.',
+        insufficient_data: 'Waiting on complete forecast data.',
       },
       actions: {
         go_ahead: 'Carry water and watch local street conditions.',
-        go_with_caution: 'Ease your pace, stick to shade where possible, and stay hydrated.',
-        postpone: 'Move your run indoors or pick a cooler, lower-exposure hour.',
-        wait: 'Let wet conditions pass before heading onto slippery paths.',
-        insufficient_data: 'Retry once forecast data is available before deciding.',
+        go_with_caution: 'Ease your pace, use shade where possible, and stay hydrated.',
+        postpone: 'Move your run indoors or choose a cooler, lower-exposure hour.',
+        wait: 'Let rain pass before running on wet roads.',
+        insufficient_data: 'Retry once forecast data is available.',
       },
     },
     cricket: {
@@ -396,17 +470,17 @@ export const en: Dictionary = {
       shortDesc: '2 hrs · Rain, daylight, heat, UV, air, wind',
       verdicts: {
         go_ahead: 'Good window for a match.',
-        go_with_caution: 'Playable with precautions.',
-        postpone: 'Move the match to another window.',
+        go_with_caution: 'You can play with precautions.',
+        postpone: 'Move the match to a better time.',
         wait: 'Hold off until rain eases.',
-        insufficient_data: 'Not enough data for a full match call.',
+        insufficient_data: 'Missing forecast data for a full match call.',
       },
       actions: {
         go_ahead: 'Keep water handy and check pitch conditions at the ground.',
         go_with_caution: 'Take drinks breaks, use sun protection, and pause if skies darken.',
-        postpone: 'Reschedule to a safer daylight slot and check local alerts if storms threaten.',
+        postpone: 'Pick a safer daylight window and check local alerts if storms threaten.',
         wait: 'Avoid a wet outfield and re-check closer to match time.',
-        insufficient_data: 'Retry the forecast to confirm all match conditions.',
+        insufficient_data: 'Retry to load all match conditions.',
       },
     },
     cycling: {
@@ -414,18 +488,18 @@ export const en: Dictionary = {
       question: 'Should I cycle to college?',
       shortDesc: '1 hr · Rain, wind, air, heat, UV',
       verdicts: {
-        go_ahead: 'Fine for cycling.',
+        go_ahead: 'Good conditions for cycling.',
         go_with_caution: 'Cycle with extra care.',
         postpone: 'Consider another way to commute.',
-        wait: 'Wait out the rain or pick dry transport.',
+        wait: 'Wait out the rain or take dry transport.',
         insufficient_data: 'Missing forecast data for this ride.',
       },
       actions: {
         go_ahead: 'Check tyres, visibility, and local traffic before setting out.',
-        go_with_caution: 'Allow extra braking distance, wear protection from sun, and watch gusts.',
+        go_with_caution: 'Allow extra braking distance, protect against sun, and watch gusts.',
         postpone: 'Use sheltered transport if possible and avoid peak exposure.',
-        wait: 'Wet roads reduce grip — consider delaying or taking a bus/metro.',
-        insufficient_data: 'Retry the forecast before relying on this slot.',
+        wait: 'Wet roads reduce grip — consider delaying or taking a bus or metro.',
+        insufficient_data: 'Retry before relying on this hour.',
       },
     },
     laundry: {
@@ -434,17 +508,17 @@ export const en: Dictionary = {
       shortDesc: '3 hrs · Rain, humidity, wind',
       verdicts: {
         go_ahead: 'Good for drying outside.',
-        go_with_caution: 'Possible, but keep an eye on it.',
+        go_with_caution: 'Possible, keep an eye on it.',
         postpone: 'Dry clothes indoors instead.',
         wait: 'Wait before hanging clothes out.',
-        insufficient_data: 'Need weather data to judge drying.',
+        insufficient_data: 'Weather data needed to judge drying.',
       },
       actions: {
         go_ahead: 'Hang in an airy spot and bring items in before dusk.',
-        go_with_caution: 'Clip clothes firmly or expect slower drying under humid air.',
-        postpone: 'Avoid leaving laundry outdoors during thunderstorms or high gusts.',
+        go_with_caution: 'Clip clothes firmly or expect slower drying in humid air.',
+        postpone: 'Keep laundry indoors during storms or strong gusts.',
         wait: 'Use an indoor rack or covered balcony until rain clears.',
-        insufficient_data: 'Retry the forecast to check rain and humidity.',
+        insufficient_data: 'Retry to check rain and humidity.',
       },
     },
     carwash: {
@@ -453,17 +527,17 @@ export const en: Dictionary = {
       shortDesc: '2 hrs · Rain, UV, heat, air',
       verdicts: {
         go_ahead: 'Good time to wash.',
-        go_with_caution: 'Okay in shade with care.',
+        go_with_caution: 'Fine in shade with care.',
         postpone: 'Pick a better time to wash.',
         wait: 'Skip washing for now.',
         insufficient_data: 'Missing data for this wash window.',
       },
       actions: {
         go_ahead: 'Work one panel at a time and rinse thoroughly.',
-        go_with_caution: 'Wash in shade so soap does not dry early, and protect yourself from sun.',
+        go_with_caution: 'Wash in shade so soap does not dry early, and protect against sun.',
         postpone: 'Avoid intense midday exposure or severe weather outdoors.',
         wait: 'Rain may undo your wash soon — wait for a drier stretch.',
-        insufficient_data: 'Retry the forecast to verify rain and exposure.',
+        insufficient_data: 'Retry to check rain and exposure.',
       },
     },
     umbrella: {
@@ -471,62 +545,62 @@ export const en: Dictionary = {
       question: 'Should I carry an umbrella?',
       shortDesc: '3 hrs · Rain, wind, thunderstorms',
       verdicts: {
-        umbrella_take: 'Take one.',
+        umbrella_take: 'Take an umbrella.',
         umbrella_consider: 'Consider carrying one.',
         umbrella_unlikely: 'Probably unnecessary.',
         umbrella_storm_override: 'Do not rely on an umbrella.',
-        insufficient_data: 'Rain data is missing.',
+        insufficient_data: 'Rain forecast is unavailable.',
       },
       actions: {
         umbrella_take: 'Pack an umbrella or waterproof layer for the next 3 hours.',
-        umbrella_consider: 'Keep a compact umbrella handy if you will be walking outside.',
-        umbrella_unlikely: 'Low chance of rain with no wet weather code forecast.',
-        umbrella_storm_override: 'Thunderstorm forecast — postpone outdoor plans and check local official alerts.',
-        insufficient_data: 'Retry the forecast before leaving without rain gear.',
+        umbrella_consider: 'Keep a compact umbrella handy if you walk outside.',
+        umbrella_unlikely: 'Low chance of rain with no wet weather forecast.',
+        umbrella_storm_override: 'Thunderstorm forecast — postpone outdoor plans and check official alerts.',
+        insufficient_data: 'Retry before heading out without rain gear.',
       },
     },
   },
   verdicts: {
     go_ahead: 'Go ahead',
-    go_with_caution: 'Go with caution',
+    go_with_caution: 'Caution',
     postpone: 'Postpone',
     wait: 'Wait',
-    insufficient_data: 'Insufficient data',
+    insufficient_data: 'Unavailable',
     umbrella_take: 'Take one',
-    umbrella_consider: 'Consider one',
-    umbrella_unlikely: 'Probably unnecessary',
-    umbrella_storm_override: 'Thunderstorm warning',
+    umbrella_consider: 'Consider',
+    umbrella_unlikely: 'Unlikely needed',
+    umbrella_storm_override: 'Storm warning',
   },
   reasons: {
     stormWarning: (time, code) =>
-      `Thunderstorm forecast${code !== null ? ` (WMO ${code})` : ''} around ${time}. An umbrella does not make outdoor conditions suitable.`,
+      `Thunderstorm forecast${code !== null ? ` (WMO ${code})` : ''} around ${time}. An umbrella does not make outdoor conditions safe.`,
     aqi: (value, category, time) =>
-      `US AQI estimate ${value} (${category}) around ${time} — regional model estimate, not Indian NAQI.`,
-    aqiSensitiveNote: 'Unusually sensitive groups should consider lower-exposure hours for strenuous exercise.',
+      `US AQI estimate is ${formatAqiValue(value) ?? value} (${category}) around ${time}.`,
+    aqiSensitiveNote: 'Sensitive groups should pick a lower-exposure hour for strenuous exercise.',
     uvAvoid: (value, category, time) =>
-      `Cloud-adjusted UV ${value} (${category}) at ${time}. Avoid midday sun and seek shade.`,
+      `UV is ${formatUvValue(value) ?? value} (${category}) at ${time}. Avoid midday sun and seek shade.`,
     uvProtect: (value, category, time) =>
-      `Cloud-adjusted UV ${value} (${category}) at ${time}. Use sun protection and shade.`,
-    uvLowNote: (value) => `UV ${value} is below the WHO protection threshold of 3; prolonged exposure can still vary.`,
-    heatAvoid: (value, time) => `Feels-like temperature reaches ${Math.round(value)}°C at ${time}.`,
-    heatCaution: (value, time) => `Feels-like temperature reaches ${Math.round(value)}°C at ${time}.`,
-    windAvoid: (value, time) => `Wind reaches ${Math.round(value)} km/h around ${time}.`,
-    windCaution: (value, time) => `Wind reaches ${Math.round(value)} km/h around ${time}.`,
+      `UV is ${formatUvValue(value) ?? value} (${category}) at ${time}. Use sun protection and shade.`,
+    uvLowNote: (value) => `UV ${formatUvValue(value) ?? value} is below the WHO protection threshold of 3.`,
+    heatAvoid: (value, time) => `Feels-like temperature reaches ${formatTempNumber(value)}°C at ${time}.`,
+    heatCaution: (value, time) => `Feels-like temperature reaches ${formatTempNumber(value)}°C at ${time}.`,
+    windAvoid: (value, time) => `Wind reaches ${formatWindNumber(value)} km/h around ${time}.`,
+    windCaution: (value, time) => `Wind reaches ${formatWindNumber(value)} km/h around ${time}.`,
     windLaundryNote: 'Use strong pegs or bring light fabrics indoors.',
     windUmbrellaJacket: (value, time) =>
-      `Wind reaches ${Math.round(value)} km/h around ${time} — prefer a rain jacket over an umbrella.`,
-    rainHigh: (value, time) => `Peak hourly rain chance is ${Math.round(value)}% (hour of ${time}).`,
-    rainCaution: (value, time) => `Peak hourly rain chance is ${Math.round(value)}% (hour of ${time}).`,
-    rainLow: (value) => `Peak hourly rain chance stays at ${Math.round(value)}% across this window.`,
+      `Wind reaches ${formatWindNumber(value)} km/h around ${time} — a rain jacket works better than an umbrella.`,
+    rainHigh: (value, time) => `Peak hourly rain chance is ${formatRainNumber(value)}% around ${time}.`,
+    rainCaution: (value, time) => `Peak hourly rain chance is ${formatRainNumber(value)}% around ${time}.`,
+    rainLow: (value) => `Peak hourly rain chance stays at ${formatRainNumber(value)}%.`,
     rainCodeActive: (code, time) =>
-      `Wet-weather forecast code${code !== null ? ` (WMO ${code})` : ''} appears around ${time} despite modest probability.`,
-    humidityHigh: (value, time) => `Humidity reaches ${Math.round(value)}% at ${time}, which slows fabric drying.`,
+      `Wet-weather code${code !== null ? ` (WMO ${code})` : ''} appears around ${time} despite modest probability.`,
+    humidityHigh: (value, time) => `Humidity reaches ${formatHumidityNumber(value)}% at ${time}, slowing drying.`,
     daylightMissing: (time) => `Daylight ends by ${time} — cricket assumes an unlit ground.`,
-    missingData: 'Some required forecast fields are missing for this window.',
-    allClear: 'All assessed readings stay within v1 planning thresholds across this window.',
-    umbrellaTake: (value, time) => `Peak hourly rain chance reaches ${Math.round(value)}% (hour of ${time}).`,
-    umbrellaConsider: (value, time) => `Peak hourly rain chance reaches ${Math.round(value)}% (hour of ${time}).`,
-    umbrellaUnlikely: (value) => `Peak hourly rain chance is ${Math.round(value)}% with no wet-weather code.`,
+    missingData: 'Some required forecast readings are unavailable for this period.',
+    allClear: 'Conditions look comfortable across this full window.',
+    umbrellaTake: (value, time) => `Peak hourly rain chance reaches ${formatRainNumber(value)}% around ${time}.`,
+    umbrellaConsider: (value, time) => `Peak hourly rain chance reaches ${formatRainNumber(value)}% around ${time}.`,
+    umbrellaUnlikely: (value) => `Peak hourly rain chance is ${formatRainNumber(value)}% with dry weather expected.`,
   },
   sources: {
     airnow: 'AirNow US AQI band',
@@ -537,7 +611,7 @@ export const en: Dictionary = {
   aqiCategories: {
     good: 'Good',
     moderate: 'Moderate',
-    sensitive: 'Unhealthy for sensitive groups',
+    sensitive: 'Sensitive groups',
     unhealthy: 'Unhealthy',
     very_unhealthy: 'Very unhealthy',
     hazardous: 'Hazardous',
@@ -550,14 +624,14 @@ export const en: Dictionary = {
     extreme: 'Extreme',
   },
   factors: {
-    weatherCode: 'Weather code',
+    weatherCode: 'Condition',
     temperature: 'Temperature',
-    apparentTemperature: 'Feels-like temperature',
+    apparentTemperature: 'Feels like',
     humidity: 'Humidity',
     precipitationProbability: 'Rain chance',
-    windSpeed: 'Wind speed',
+    windSpeed: 'Wind',
     isDay: 'Daylight',
-    usAqi: 'US AQI (estimate)',
+    usAqi: 'US AQI (est.)',
     pm25: 'PM2.5',
     pm10: 'PM10',
     uvIndex: 'UV index',
@@ -589,16 +663,20 @@ export const en: Dictionary = {
     unknown: 'Unavailable',
   },
   compare: {
-    title: 'Compare two cities',
-    subtitle: 'Same activity, start time, duration, and units.',
+    title: 'Compare cities',
+    subtitle: 'Same activity and time window side by side.',
     cityA: 'Primary city',
     cityB: 'Second city',
-    pickCityB: 'Select second city',
+    pickCityB: 'Search second city',
+    changeCityB: 'Change city',
+    loadingCity: (name) => `Checking ${name}…`,
     outcomeA: (name) => `${name} has fewer cautions for this window.`,
     outcomeB: (name) => `${name} has fewer cautions for this window.`,
-    outcomeTie: 'Both cities tie on severity and cautions — no winner invented.',
+    outcomeTie: (activity) => `Similar conditions for ${activity.toLowerCase()}.`,
     outcomeIncomplete: 'Comparison is incomplete because forecast data is missing for at least one city.',
-    sameTimeNote: 'Evaluated at the exact same start time and duration.',
+    diffHeading: 'Side-by-side readings',
+    metricColumn: 'Reading',
+    sameTimeNote: 'Pick a second Indian city to compare the exact same start time and duration.',
     notSelected: 'None selected',
   },
   footer: {
@@ -606,7 +684,7 @@ export const en: Dictionary = {
     attributionText:
       'Forecast data: Open-Meteo (CC BY 4.0). Modelled air quality & UV: Copernicus Atmosphere Monitoring Service (CAMS). City search: GeoNames. Not affiliated with IMD or any government agency.',
     rulesDisclaimer:
-      'Decision verdicts combine public reference bands (AirNow US AQI, WHO UV, WMO storm codes) with adjustable app planning rules. This app does not promise safety or give medical diagnoses.',
+      'Advice combines public reference bands (AirNow US AQI, WHO UV, WMO storm codes) with adjustable planning rules. Not a guarantee of safety or medical advice.',
     officialAlertsLabel: 'Official India weather warnings',
     openMeteoLink: 'Open-Meteo',
     camsLink: 'CAMS Air Quality',

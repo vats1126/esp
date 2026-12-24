@@ -25,6 +25,16 @@ export type Severity = 'good' | 'caution' | 'avoid' | 'unknown';
 
 export type DataSourceMode = 'live' | 'sample' | 'stale' | 'unavailable';
 
+export type ForecastPhase =
+  | 'loading'
+  | 'refreshing'
+  | 'ready'
+  | 'partial'
+  | 'stale'
+  | 'failed';
+
+export type ActiveView = 'today' | 'compare' | 'simulator';
+
 export interface CityLocation {
   id: string;
   name: string;
@@ -84,6 +94,7 @@ export interface ForecastBundle {
   location: CityLocation;
   timezone: string;
   mode: DataSourceMode;
+  phase: ForecastPhase;
   points: HourlyPoint[];
   weatherStatus: ProviderStatus;
   airStatus: ProviderStatus;
@@ -243,7 +254,7 @@ export interface ActivityConfig {
   /** Eligible for suggesting a better later start time */
   supportsAlternative: boolean;
   /** Icon identifier rendered via Lucide */
-  icon: 'footprints' | 'trophy' | 'bike' | 'shirt' | 'droplets' | 'umbrella';
+  icon: 'footprints' | 'cricket' | 'trophy' | 'bike' | 'shirt' | 'droplets' | 'umbrella';
   /** Rain thresholds specific to this activity */
   rainCautionPct: number;
   rainAvoidPct: number;

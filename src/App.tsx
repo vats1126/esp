@@ -12,18 +12,20 @@ import {
 import { useForecast } from './hooks/useForecast';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { getDictionary } from './i18n';
-import type { ActivityId, CityLocation, LanguageCode } from './types/forecast';
+import type { ActiveView, ActivityId, CityLocation, LanguageCode } from './types/forecast';
 import { buildShareSummary } from './utils/share';
-import { ActivityRail } from './components/ActivityRail';
+import { ActivityStrip } from './components/ActivityStrip';
+import { BottomNav } from './components/BottomNav';
 import { CitySearchPanel } from './components/CitySearchPanel';
-import { ComparePanel } from './components/ComparePanel';
+import { CompareView } from './components/CompareView';
+import { ConditionsRail } from './components/ConditionsRail';
 import { DataStatusBar } from './components/DataStatusBar';
 import { FooterAttribution } from './components/FooterAttribution';
 import { HourlyStrip } from './components/HourlyStrip';
 import { LeadDecision } from './components/LeadDecision';
 import { Masthead } from './components/Masthead';
 import { ShareModal } from './components/ShareModal';
-import { SimulationPanel } from './components/SimulationPanel';
+import { SimulationView } from './components/SimulationView';
 import { WhyDisclosure } from './components/WhyDisclosure';
 
 const STORAGE_KEY_ACTIVITY = 'should-i:selected-activity';
@@ -92,9 +94,9 @@ export function App() {
   const dict = getDictionary(lang);
   const isOnline = useOnlineStatus();
 
+  const [activeView, setActiveView] = useState<ActiveView>('today');
   const [selectedActivityId, setSelectedActivityId] = useState<ActivityId>(loadSavedActivity);
   const [selectedCity, setSelectedCity] = useState<CityLocation>(loadSavedCity);
-  const [isSimulation, setIsSimulation] = useState<boolean>(false);
   const [simOverrides, setSimOverrides] = useState<SimulationOverrides>(DEFAULT_SIMULATION_OVERRIDES);
   const savedLiveRef = useRef<SavedLiveSnapshot | null>(null);
 
@@ -104,15 +106,14 @@ export function App() {
   );
   const [whyOpen, setWhyOpen] = useState<boolean>(false);
   const [cityPanelOpen, setCityPanelOpen] = useState<boolean>(false);
-  const [comparePanelOpen, setComparePanelOpen] = useState<boolean>(false);
   const [sharePanelOpen, setSharePanelOpen] = useState<boolean>(false);
 
   const cityButtonRef = useRef<HTMLButtonElement | null>(null);
-  const compareButtonRef = useRef<HTMLButtonElement | null>(null);
-  const simButtonRef = useRef<HTMLButtonElement | null>(null);
   const shareButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  // Never disrupt real forecast hook/cache when entering simulation.
+  const isSimulation = activeView === 'simulator';
+
+  // Live forecast hook stays completely isolated from simulation mode and cache.
   const { bundle: liveBundle, isLoading, retry } = useForecast(selectedCity);
   const simBundle = useMemo(() => buildSimulationBundle(simOverrides), [simOverrides]);
   const bundle = isSimulation ? simBundle : liveBundle;
@@ -129,14 +130,14 @@ export function App() {
     }
   }, [lang]);
 
-  // Refresh clock once per minute so "Local time" stays accurate.
+  // Refresh clock once per minute so local time stays current.
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
     return () => window.clearInterval(id);
   }, []);
 
   useEffect(() => {
-    // Do not overwrite saved live activity preference while inside simulation mode.
+    // Do not overwrite saved live activity preference while inside simulator mode.
     if (isSimulation) return;
     try {
       window.localStorage.setItem(STORAGE_KEY_ACTIVITY, selectedActivityId);
@@ -146,13 +147,29 @@ export function App() {
   }, [selectedActivityId, isSimulation]);
 
   useEffect(() => {
-    if (selectedCity.isCurrentLocation) return; // Never store GPS location.
+    if (selectedCity.isCurrentLocation) return;
     try {
       window.localStorage.setItem(STORAGE_KEY_CITY, JSON.stringify(selectedCity));
     } catch {
       // Ignore storage access errors.
     }
   }, [selectedCity]);
+
+  // Escape key closes open panels cleanly and returns focus.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (sharePanelOpen) {
+        setSharePanelOpen(false);
+        shareButtonRef.current?.focus();
+      } else if (cityPanelOpen) {
+        setCityPanelOpen(false);
+        cityButtonRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [sharePanelOpen, cityPanelOpen]);
 
   const decision = useMemo(
     () =>
@@ -178,40 +195,43 @@ export function App() {
     [dict, lang, activeCity, decision, bundle.mode, bundle.timezone],
   );
 
-  const enterSimulation = () => {
-    savedLiveRef.current = {
-      activityId: selectedActivityId,
-      startMs: selectedStartMs,
-    };
-    setCityPanelOpen(false);
-    setComparePanelOpen(false);
-    setSharePanelOpen(false);
-    setSimOverrides({ ...DEFAULT_SIMULATION_OVERRIDES });
-    setSelectedStartMs(SIMULATION_START_MS);
-    setIsSimulation(true);
-  };
+  const navigateView = (nextView: ActiveView) => {
+    if (nextView === activeView) return;
 
-  const exitSimulation = () => {
-    const restored = savedLiveRef.current;
-    setIsSimulation(false);
-    if (restored) {
-      setSelectedActivityId(restored.activityId);
-      setSelectedStartMs(restored.startMs);
-      savedLiveRef.current = null;
-    } else {
-      setSelectedStartMs(floorToHourMs(Date.now(), selectedCity.timezone));
+    // Entering Simulator saves live selection & switches cleanly to the fixed Mysuru scenario.
+    if (nextView === 'simulator') {
+      savedLiveRef.current = {
+        activityId: selectedActivityId,
+        startMs: selectedStartMs,
+      };
+      setCityPanelOpen(false);
+      setSharePanelOpen(false);
+      setSimOverrides({ ...DEFAULT_SIMULATION_OVERRIDES });
+      setSelectedStartMs(SIMULATION_START_MS);
+      setActiveView('simulator');
+      return;
     }
-    simButtonRef.current?.focus();
+
+    // Leaving Simulator restores the original live selection, city, and time.
+    if (activeView === 'simulator') {
+      const restored = savedLiveRef.current;
+      savedLiveRef.current = null;
+      if (restored) {
+        setSelectedActivityId(restored.activityId);
+        setSelectedStartMs(restored.startMs);
+      } else {
+        setSelectedStartMs(floorToHourMs(Date.now(), selectedCity.timezone));
+      }
+    }
+
+    setSharePanelOpen(false);
+    setCityPanelOpen(false);
+    setActiveView(nextView);
   };
 
   const handleCloseCityPanel = () => {
     setCityPanelOpen(false);
     cityButtonRef.current?.focus();
-  };
-
-  const handleCloseComparePanel = () => {
-    setComparePanelOpen(false);
-    compareButtonRef.current?.focus();
   };
 
   const handleCloseSharePanel = () => {
@@ -221,8 +241,8 @@ export function App() {
 
   const handleSelectCity = (city: CityLocation) => {
     if (isSimulation) {
-      setIsSimulation(false);
       savedLiveRef.current = null;
+      setActiveView('today');
     }
     setSelectedCity(city);
     setSelectedStartMs(floorToHourMs(Date.now(), city.timezone));
@@ -233,7 +253,9 @@ export function App() {
   const handleSelectAlternative = (startMs: number) => {
     setSelectedStartMs(startMs);
     const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    document.getElementById('main-decision')?.scrollIntoView({
+    const leadEl = document.getElementById('main-decision');
+    leadEl?.focus?.();
+    leadEl?.scrollIntoView({
       behavior: prefersReduced ? 'auto' : 'smooth',
       block: 'start',
     });
@@ -250,60 +272,25 @@ export function App() {
       <Masthead
         dict={dict}
         city={activeCity}
-        isSimulation={isSimulation}
+        activeView={activeView}
         cityPanelOpen={cityPanelOpen}
-        comparePanelOpen={comparePanelOpen}
-        sharePanelOpen={sharePanelOpen}
         cityButtonRef={cityButtonRef}
-        compareButtonRef={compareButtonRef}
-        simButtonRef={simButtonRef}
-        shareButtonRef={shareButtonRef}
+        onNavigateView={navigateView}
         onToggleCityPanel={() => {
           setCityPanelOpen((prev) => {
             const next = !prev;
-            if (next) {
-              setComparePanelOpen(false);
-              setSharePanelOpen(false);
-            }
-            return next;
-          });
-        }}
-        onToggleComparePanel={() => {
-          setComparePanelOpen((prev) => {
-            const next = !prev;
-            if (next) {
-              setCityPanelOpen(false);
-              setSharePanelOpen(false);
-            }
-            return next;
-          });
-        }}
-        onToggleSimulation={() => {
-          if (isSimulation) exitSimulation();
-          else enterSimulation();
-        }}
-        onToggleSharePanel={() => {
-          setSharePanelOpen((prev) => {
-            const next = !prev;
-            if (next) {
-              setCityPanelOpen(false);
-              setComparePanelOpen(false);
-            }
+            if (next) setSharePanelOpen(false);
             return next;
           });
         }}
         onToggleLanguage={() => setLang((prev) => (prev === 'en' ? 'kn' : 'en'))}
       />
 
-      {isSimulation && (
-        <SimulationPanel
-          dict={dict}
-          lang={lang}
-          overrides={simOverrides}
-          onChange={setSimOverrides}
-          onExit={exitSimulation}
-        />
-      )}
+      <ActivityStrip
+        dict={dict}
+        selectedActivityId={selectedActivityId}
+        onSelectActivity={setSelectedActivityId}
+      />
 
       {cityPanelOpen && (
         <CitySearchPanel
@@ -311,16 +298,6 @@ export function App() {
           selectedCity={activeCity}
           onSelectCity={handleSelectCity}
           onClose={handleCloseCityPanel}
-        />
-      )}
-
-      {comparePanelOpen && (
-        <ComparePanel
-          dict={dict}
-          lang={lang}
-          cityA={activeCity}
-          decisionA={decision}
-          onClose={handleCloseComparePanel}
         />
       )}
 
@@ -333,70 +310,121 @@ export function App() {
         />
       )}
 
-      <main className="grid">
-        <article className="feature">
-          <LeadDecision
-            dict={dict}
-            lang={lang}
-            decision={decision}
-            timeZone={bundle.timezone}
-            referenceMs={anchorNowMs}
-            mode={bundle.mode}
-            cityName={activeCity.isCurrentLocation ? dict.currentLocationLabel : activeCity.name}
-            whyOpen={whyOpen}
-            onToggleWhy={() => setWhyOpen((prev) => !prev)}
-            onSelectAlternative={handleSelectAlternative}
-          />
-
-          {whyOpen && (
-            <WhyDisclosure
+      {activeView === 'today' && (
+        <main className="grid">
+          <article className="feature">
+            <LeadDecision
               dict={dict}
               lang={lang}
               decision={decision}
+              phase={bundle.phase}
               timeZone={bundle.timezone}
+              referenceMs={anchorNowMs}
+              mode={bundle.mode}
+              cityName={activeCity.isCurrentLocation ? dict.currentLocationLabel : activeCity.name}
+              whyOpen={whyOpen}
+              shareOpen={sharePanelOpen}
+              shareButtonRef={shareButtonRef}
+              onToggleWhy={() => setWhyOpen((prev) => !prev)}
+              onToggleShare={() => {
+                setSharePanelOpen((prev) => {
+                  const next = !prev;
+                  if (next) setCityPanelOpen(false);
+                  return next;
+                });
+              }}
+              onSelectAlternative={handleSelectAlternative}
             />
-          )}
+
+            {whyOpen && bundle.phase !== 'loading' && (
+              <WhyDisclosure
+                dict={dict}
+                lang={lang}
+                decision={decision}
+                timeZone={bundle.timezone}
+              />
+            )}
+          </article>
+
+          <ConditionsRail
+            dict={dict}
+            lang={lang}
+            decision={decision}
+            phase={bundle.phase}
+            timeZone={bundle.timezone}
+          />
 
           <HourlyStrip
             dict={dict}
             lang={lang}
             points={bundle.points}
+            phase={bundle.phase}
             activityId={activity.id}
             selectedStartMs={selectedStartMs}
+            recommendedStartMs={decision.alternative?.startMs ?? null}
             nowStartMs={anchorNowMs}
             timeZone={bundle.timezone}
             onSelectHour={setSelectedStartMs}
             onResetToNow={() => setSelectedStartMs(anchorNowMs)}
           />
-        </article>
 
-        <ActivityRail
-          dict={dict}
-          selectedActivityId={selectedActivityId}
-          metrics={decision.metrics}
-          onSelectActivity={setSelectedActivityId}
-        />
+          <DataStatusBar
+            dict={dict}
+            lang={lang}
+            mode={bundle.mode}
+            phase={bundle.phase}
+            timeZone={bundle.timezone}
+            startMs={decision.startMs}
+            endMs={decision.endMs}
+            localNowMs={nowMs}
+            lastFetchedAtMs={bundle.lastFetchedAtMs}
+            weatherStatus={bundle.weatherStatus}
+            airStatus={bundle.airStatus}
+            isLoading={isLoading}
+            isOnline={isOnline}
+            onRetry={retry}
+            onOpenSimulator={() => navigateView('simulator')}
+          />
+        </main>
+      )}
 
-        <DataStatusBar
-          dict={dict}
-          lang={lang}
-          mode={bundle.mode}
-          timeZone={bundle.timezone}
-          startMs={decision.startMs}
-          endMs={decision.endMs}
-          localNowMs={isSimulation ? SIMULATION_START_MS : nowMs}
-          lastFetchedAtMs={bundle.lastFetchedAtMs}
-          weatherStatus={bundle.weatherStatus}
-          airStatus={bundle.airStatus}
-          isLoading={isLoading}
-          isOnline={isOnline}
-          onRetry={retry}
-          onLoadSample={isSimulation ? undefined : enterSimulation}
-          onExitSample={isSimulation ? exitSimulation : undefined}
-        />
-      </main>
+      {activeView === 'compare' && (
+        <main id="main-decision">
+          <CompareView
+            dict={dict}
+            lang={lang}
+            cityA={activeCity}
+            decisionA={decision}
+            phaseA={bundle.phase}
+            onBack={() => navigateView('today')}
+          />
+        </main>
+      )}
+
+      {activeView === 'simulator' && (
+        <main id="main-decision">
+          <SimulationView
+            dict={dict}
+            lang={lang}
+            overrides={simOverrides}
+            decision={decision}
+            onChange={setSimOverrides}
+            onOpenShare={() => {
+              setSharePanelOpen(true);
+              setCityPanelOpen(false);
+            }}
+            onExit={() => navigateView('today')}
+          />
+        </main>
+      )}
 
       <FooterAttribution dict={dict} />
+
+      <BottomNav
+        dict={dict}
+        activeView={activeView}
+        onNavigateView={navigateView}
+      />
     </div>
   );
 }

@@ -1,12 +1,13 @@
 import { RefreshCw } from 'lucide-react';
 import { formatDayShort, formatIntervalLabel, formatTimeShort } from '../engine/time';
 import type { Dictionary } from '../i18n';
-import type { DataSourceMode, LanguageCode, ProviderStatus } from '../types/forecast';
+import type { DataSourceMode, ForecastPhase, LanguageCode, ProviderStatus } from '../types/forecast';
 
 interface DataStatusBarProps {
   dict: Dictionary;
   lang: LanguageCode;
   mode: DataSourceMode;
+  phase: ForecastPhase;
   timeZone: string;
   startMs: number;
   endMs: number;
@@ -17,8 +18,8 @@ interface DataStatusBarProps {
   isLoading: boolean;
   isOnline: boolean;
   onRetry: () => void;
-  onLoadSample?: () => void;
-  onExitSample?: () => void;
+  onOpenSimulator?: () => void;
+  onExitSimulator?: () => void;
 }
 
 function errorLabel(status: ProviderStatus, dict: Dictionary): string {
@@ -42,6 +43,7 @@ export function DataStatusBar({
   dict,
   lang,
   mode,
+  phase,
   timeZone,
   startMs,
   endMs,
@@ -52,8 +54,8 @@ export function DataStatusBar({
   isLoading,
   isOnline,
   onRetry,
-  onLoadSample,
-  onExitSample,
+  onOpenSimulator,
+  onExitSimulator,
 }: DataStatusBarProps) {
   const tzSuffix = timeZone === 'Asia/Kolkata' ? 'IST' : timeZone;
   const periodLabel = formatIntervalLabel(startMs, endMs, timeZone, lang);
@@ -63,8 +65,10 @@ export function DataStatusBar({
       ? `${formatDayShort(lastFetchedAtMs, timeZone, lang)}, ${formatTimeShort(lastFetchedAtMs, timeZone, lang)} ${tzSuffix}`
       : dict.status.neverFetched;
 
-  const hasWeatherError = weatherStatus.state === 'error' || weatherStatus.state === 'stale';
-  const hasAirError = airStatus.state === 'error' || airStatus.state === 'stale';
+  const isSettled = phase !== 'loading' && phase !== 'refreshing';
+  const hasWeatherError = isSettled && (weatherStatus.state === 'error' || weatherStatus.state === 'stale');
+  const hasAirError = isSettled && (airStatus.state === 'error' || airStatus.state === 'stale');
+  const hasFailure = phase === 'failed' || phase === 'partial' || phase === 'stale';
 
   return (
     <div className="full-width">
@@ -73,8 +77,8 @@ export function DataStatusBar({
           <span>
             <strong>{dict.status.offline}:</strong> {dict.status.offlineError}
           </span>
-          {onLoadSample && (
-            <button type="button" className="btn btn-quiet" onClick={onLoadSample}>
+          {onOpenSimulator && (
+            <button type="button" className="btn btn-quiet" onClick={onOpenSimulator}>
               {dict.status.loadSample}
             </button>
           )}
@@ -86,21 +90,21 @@ export function DataStatusBar({
           <span>
             <strong>{dict.status.sample}:</strong> {dict.status.sampleDetail}
           </span>
-          {onExitSample && (
-            <button type="button" className="btn btn-quiet" onClick={onExitSample}>
+          {onExitSimulator && (
+            <button type="button" className="btn btn-quiet" onClick={onExitSimulator}>
               {dict.status.exitSample}
             </button>
           )}
         </div>
       )}
 
-      {mode === 'stale' && (
+      {mode !== 'sample' && phase === 'stale' && (
         <div className="notice-bar" role="status">
           <span>
             <strong>{dict.status.stale}:</strong> {dict.status.staleWarning}
           </span>
           <button type="button" className="btn btn-quiet" onClick={onRetry} disabled={isLoading}>
-            <RefreshCw size={15} aria-hidden="true" />
+            <RefreshCw size={14} aria-hidden="true" />
             <span>{dict.retry}</span>
           </button>
         </div>
@@ -108,7 +112,7 @@ export function DataStatusBar({
 
       {mode !== 'sample' && (hasWeatherError || hasAirError) && (
         <div className="notice-bar" role="alert">
-          <div style={{ display: 'grid', gap: '0.25rem' }}>
+          <div style={{ display: 'grid', gap: '0.2rem' }}>
             {hasWeatherError && (
               <span>
                 <strong>{dict.status.weatherUnavailable}:</strong> {errorLabel(weatherStatus, dict)}
@@ -122,11 +126,11 @@ export function DataStatusBar({
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
             <button type="button" className="btn btn-quiet" onClick={onRetry} disabled={isLoading}>
-              <RefreshCw size={15} aria-hidden="true" />
+              <RefreshCw size={14} aria-hidden="true" />
               <span>{dict.retry}</span>
             </button>
-            {onLoadSample && (
-              <button type="button" className="btn btn-accent" onClick={onLoadSample}>
+            {onOpenSimulator && (
+              <button type="button" className="btn btn-accent" onClick={onOpenSimulator}>
                 {dict.status.loadSample}
               </button>
             )}
@@ -143,13 +147,19 @@ export function DataStatusBar({
             <strong>{dict.status.localTime}:</strong> {localTimeLabel}
           </span>
           <span className="status-item">
-            <strong>{dict.status.lastUpdated}:</strong> {isLoading ? dict.status.loading : fetchedLabel}
+            <strong>{dict.status.lastUpdated}:</strong>{' '}
+            {phase === 'loading'
+              ? dict.status.loading
+              : phase === 'refreshing'
+                ? `${fetchedLabel} (${dict.status.updating})`
+                : fetchedLabel}
           </span>
         </div>
+
         {mode !== 'sample' && (
           <button type="button" className="btn btn-quiet" onClick={onRetry} disabled={isLoading}>
-            <RefreshCw size={15} aria-hidden="true" />
-            <span>{dict.retry}</span>
+            <RefreshCw size={14} aria-hidden="true" />
+            <span>{hasFailure ? dict.retry : dict.refresh}</span>
           </button>
         )}
       </div>

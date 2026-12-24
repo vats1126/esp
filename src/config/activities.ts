@@ -25,7 +25,7 @@ export const ACTIVITIES: readonly ActivityConfig[] = [
     sustainedOutdoor: true,
     requiresDaylight: true,
     supportsAlternative: true,
-    icon: 'trophy',
+    icon: 'cricket',
     rainCautionPct: 30,
     rainAvoidPct: 60,
   },

@@ -3,7 +3,7 @@
  * - Explicitly EXCLUDES all external forecast / geocoding API responses.
  * - Cleans up old cache versions on activate so stale bundles never persist.
  */
-const CACHE_NAME = 'should-i-shell-v1';
+const CACHE_NAME = 'should-i-shell-v2';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
 
 const EXCLUDED_HOST_SUFFIXES = [
